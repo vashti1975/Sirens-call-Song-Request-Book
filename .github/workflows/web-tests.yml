@@ -1,0 +1,27 @@
+name: Web and database checks
+on:
+  push:
+    branches: [main, codex/midibard-alpha-api]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: web-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Type check
+        run: npm run typecheck
+      - name: Web and database regression tests
+        run: npm run test:core
