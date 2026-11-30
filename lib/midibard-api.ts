@@ -21,8 +21,17 @@ export class MidiBardApiError extends Error{constructor(message:string,public st
 // sent only in Authorization, never in a URL, redirect, database or log.
 export async function callMidiBard(connection:ApiConnection,path:string,body?:object){
  let response:Response;
- try{response=await fetch(new URL(path,connection.url),{method:body?'POST':'GET',headers:{Authorization:'Bearer '+connection.token,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(10000),cache:'no-store'});}
- catch{throw new MidiBardApiError('Could not reach MidiBard. Keep FFXIV, Remote Control and its Cloudflare tunnel running.');}
+ try{response=await fetch(new URL(path,connection.url),{method:body?'POST':'GET',headers:{Authorization:'Bearer '+connection.token,'Cache-Control':'no-cache, no-store',Pragma:'no-cache',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(10000)});}
+ catch(error){
+  const raw=error instanceof Error?error.message:'Unknown connection failure';
+  const name=error instanceof Error?error.name:'Error';
+  const reason=name==='AbortError'||name==='TimeoutError'?'timeout':/redirect/i.test(raw)?'redirect':/not implemented|unsupported|RequestInitializerDict/i.test(raw)?'runtime':'network';
+  // Preserve the transport failure without logging the token, URL or headers.
+  const detail=raw.split(connection.token).join('[redacted]').replace(/Bearer\s+[^\s"'<>]+/gi,'Bearer [redacted]').replace(/https?:\/\/[^\s"'<>]+/gi,'[remote address]').replace(/[A-Za-z0-9_+=\/-]{24,}/g,'[redacted]').slice(0,240);
+  console.error('MidiBard API connection failed',{reason,name:name.replace(/[^A-Za-z]/g,'').slice(0,40),detail});
+  const message=reason==='timeout'?'MidiBard did not respond within 10 seconds. Check that the game and its tunnel are running, then try again.':reason==='redirect'?'The MidiBard address redirected the API request. Copy the current Controller tunnel address again.':reason==='runtime'?'The songbook hosting service rejected the connection request. This needs a website correction; your MidiBard settings are kept.':'Could not reach MidiBard. Keep FFXIV, Remote Control and its Cloudflare tunnel running.';
+  throw new MidiBardApiError(message);
+ }
  if(!response.ok){
   if(response.status===401)throw new MidiBardApiError('MidiBard did not accept the API token. Copy the Remote Control token again.',401);
   if(response.status===409)throw new MidiBardApiError('MidiBard playback changed or that control is unavailable. Refresh and try again.',409);
