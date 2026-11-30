@@ -1,6 +1,6 @@
 # MidiBard2 Alpha API connection
 
-The songbook can use the HTTP API already provided by [Zune’s MidiBard2](https://github.com/zunetrix/MidiBard2/tree/main/Midibard/RemoteControl). No separate songbook plugin is needed for this connection.
+The songbook can use the HTTP API already provided by [Zune’s MidiBard2](https://github.com/zunetrix/MidiBard2/tree/main/Midibard/RemoteControl). Playback controls and song lengths use that API. Optional in-game /say delivery uses the existing paired songbook plugin.
 
 ## Connect
 
@@ -21,13 +21,23 @@ Different arrangements keep the longest imported or existing length and are repo
 
 Play, pause, stop, previous, next and ensemble controls use the API’s current playback handle. Selecting a playlist song uses persisted playlist/song IDs and `play: true`, allowing MidiBard to choose solo playback or its ensemble ready check. MidiBard’s reported availability enables each control.
 
-API mode blocks the old companion’s playback submissions to prevent double counting. Saved filename choices, ignored songs, connection keys and historical requests remain available. Disconnecting stops the live label and permits the old companion again.
+API mode reserves playback state, played totals and request completion for the API. The paired v1.3.4 companion may retrieve the prepared announcement for the same current live filename, but it cannot write playback or complete requests in API mode. Saved filename choices, ignored songs, connection keys and historical requests remain available. Disconnecting stops the live label and restores the companion’s usual playback role.
 
 ## Chat and verification
 
-The reviewed API has no arbitrary in-game chat endpoint. MidiBard’s Post Song feature can announce song title/artist, but the songbook’s custom By Request/name announcements are not sent by this API integration. The previous companion remains available until migration is confirmed in game.
+The reviewed API has no arbitrary in-game chat endpoint. Keep the paired **Siren’s call Song Request Book v1.3.4** companion enabled on the lead bard for /say delivery. Its existing connection key and announcement switch work with API mode; this change needs no new plugin download.
 
-Automated tests cover authentication/origin checks, private token transport, URL validation, playlist matching, duration conversion, one-hour totals, live start/pause/resume/replay, companion exclusion and playback handles. Actual MidiBard2 Alpha installation, tunnel connectivity and live FFXIV playback must still be checked on the gaming PC.
+The songbook prepares these messages from the requests waiting at the API performance start:
+
+- Requested song with Names in /s on and a supplied name: `By Request by Name ♪ Title — Artist ♪`.
+- Requested song with no supplied name, or Names in /s off: `By Request ♪ Title — Artist ♪`.
+- Non-requested song: `♪ Title — Artist ♪`.
+
+Use the existing **Names in /s** owner switch to include or omit requester names. `/tramaticsync announcements on|off` or `/songbooksync announcements on|off` controls the installed companion’s overall chat delivery. Turn MidiBard’s own Post Song off if it is also enabled, to avoid a second announcement.
+
+Only a fresh, currently playing API performance with the same exact filename can supply a message. An authenticated companion event claims delivery for that API performance; a second companion event cannot claim it. The installed companion remembers successful /say sends for its local event, so pauses, resumes and retries do not repeat chat. A new replay may announce the new performance and its waiting requests. Unknown songs, stopped playback and expired API updates return no announcement. Keep the owner API tab open and run the companion only on the lead bard.
+
+Automated tests cover authentication/origin checks, private token transport, URL validation, playlist matching, duration conversion, one-hour totals, live start/pause/resume/replay, read-only companion chat delivery, optional-name formatting, duplicate-companion suppression, stale-file/expired-playback rejection and playback handles. Actual MidiBard2 Alpha installation, tunnel connectivity and live FFXIV playback must still be checked on the gaming PC.
 
 ## Upstream contract
 

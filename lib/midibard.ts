@@ -6,6 +6,7 @@ import { noteAwardStatement } from './listener';
 export async function syncTables(){
  await env.DB!.batch([
   env.DB!.prepare("CREATE TABLE IF NOT EXISTS midibard_api_playback (id TEXT PRIMARY KEY,source TEXT NOT NULL,remote_id TEXT,event_id TEXT,state TEXT NOT NULL,position_ms INTEGER NOT NULL,show_id TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 0)"),
+  env.DB!.prepare('CREATE TABLE IF NOT EXISTS midibard_api_announcements (api_event_id TEXT PRIMARY KEY,companion_event_id TEXT NOT NULL UNIQUE,show_id TEXT NOT NULL,created_at INTEGER NOT NULL)'),
   env.DB!.prepare('CREATE TABLE IF NOT EXISTS midibard_connection (id TEXT PRIMARY KEY, token_hash TEXT, last_seen INTEGER, last_file TEXT, last_match TEXT)'),
   env.DB!.prepare('CREATE TABLE IF NOT EXISTS midibard_connection_refresh (id TEXT PRIMARY KEY NOT NULL, requested_at INTEGER NOT NULL, confirmed_at INTEGER)'),
   env.DB!.prepare('CREATE TABLE IF NOT EXISTS midibard_aliases (file_key TEXT PRIMARY KEY, song_id TEXT NOT NULL)'),

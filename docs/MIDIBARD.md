@@ -1,4 +1,4 @@
-For MidiBard2 Alpha’s existing API, use the [direct API connection](MIDIBARD-API.md). It supports playlist song-length imports and playback controls without the companion below.
+For MidiBard2 Alpha’s existing API, use the [direct API connection](MIDIBARD-API.md). It supports playlist song-length imports and playback controls. Keep the paired companion below enabled for the songbook’s optional /say announcements.
 
 # MidiBard companion
 

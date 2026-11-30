@@ -51,7 +51,7 @@ const imported=await (await POST(request({action:'import-lengths',playlistId:1})
 let entries=await catalog();assert.equal(entries.find(s=>s.id===first.id).durationSeconds,181,'round milliseconds up to seconds');assert.equal(entries.find(s=>s.id===second.id).durationSeconds,240);
 assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,0,'length import cannot play songs or clear requests');
 const show=(await statement("SELECT show_id AS id FROM show_state WHERE id='current'").first()).id;
-await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id) VALUES ('request-one',?,'listener',?,?)").bind(first.id,Date.now()-10,show).run();
+await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id,requester_name) VALUES ('request-one',?,'listener',?,?,'Example Bard')").bind(first.id,Date.now()-10,show).run();
 await setHourLimit(true);assert.equal((await showBudget(entries)).queuedSeconds,181);
 status={...status,latestEventSequence:2,playback:{...status.playback,state:'playing'}};
 assert.equal((await POST(request({action:'status'}))).status,200);
@@ -59,14 +59,55 @@ assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first
 assert.ok((await statement("SELECT played_at FROM listener_requests WHERE id='request-one'").first()).played_at);
 assert.equal((await showBudget(entries)).playedSeconds,181);assert.equal((await showBudget(entries)).queuedSeconds,0);
 await POST(request({action:'status'}));assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,1,'polls must not replay songs');
-status.playback.state='paused';status.playback.nowPlaying.positionMs=5000;await POST(request({action:'status'}));assert.equal((await statement('SELECT playing FROM midibard_playback').first()).playing,0);
+
+// Existing v1.3.4 companion can deliver API announcements without writing plays.
+const companionToken='a'.repeat(64);
+await statement("INSERT INTO midibard_connection(id,token_hash) VALUES('owner',?)").bind(await hashToken(companionToken)).run();
+let localEvent={action:'start',eventId:crypto.randomUUID(),file:status.playback.nowPlaying.fileName,showId:show,playing:true,startedAt:Date.now()};
+const companionRequest=(body,token=companionToken)=>new Request('https://songbook.test/api/midibard',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+const collect=async(extra={})=>{const response=await legacy.POST(companionRequest({...localEvent,startedAt:Date.now(),...extra}));assert.equal(response.status,200);return response.json();};
+const named=`By Request by Example Bard ♪ ${first.title} — ${first.artist} ♪`;
+assert.equal((await legacy.POST(companionRequest(localEvent,'b'.repeat(64)))).status,401);
+const apiBefore=await statement('SELECT * FROM midibard_playback').first();
+await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id,requester_name) VALUES ('late-request',?,'late',?,?,'Later Listener')").bind(first.id,Date.now()+1,show).run();
+let announcement=await collect();assert.equal(announcement.announcement,named);assert.equal(announcement.deliveryOnly,true);
+assert.equal((await collect({action:'state'})).announcement,named,'retry is available to the same locally deduplicating companion');
+assert.equal((await collect({eventId:crypto.randomUUID()})).announcement,null,'a second companion cannot announce the same API performance');
+assert.equal((await collect({file:'different.mid'})).announcement,null,'file must match the current API playback');
+assert.equal((await collect({file:'C:\\Music\\'+status.playback.nowPlaying.fileName.toUpperCase()})).announcement,named,'Windows basename and letter case are supported');
+assert.equal((await collect({playing:false,action:'state'})).announcement,null);
+assert.deepEqual(await statement('SELECT * FROM midibard_playback').first(),apiBefore,'companion stop and heartbeat cannot change API playback');
+assert.equal((await statement("SELECT played_at FROM listener_requests WHERE id='late-request'").first()).played_at,null,'chat delivery cannot complete newer requests');
+assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,1);
+await statement("INSERT INTO show_state(id,show_id) VALUES('say-requester-names','off') ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").run();
+assert.equal((await collect()).announcement,`By Request ♪ ${first.title} — ${first.artist} ♪`,'Names in /s switch applies to cached API events');
+await statement("UPDATE show_state SET show_id='on' WHERE id='say-requester-names'").run();assert.equal((await collect()).announcement,named);
+assert.equal((await legacy.POST(companionRequest({...localEvent,startedAt:Date.now()-120000}))).status,409);
+assert.equal((await legacy.POST(companionRequest({...localEvent,showId:'old-show'}))).status,409);
+assert.equal((await legacy.POST(companionRequest({...localEvent,action:'state',playing:undefined}))).status,400);
+await statement('UPDATE midibard_playback SET updated_at=?').bind(Date.now()-21000).run();
+const expired=await statement('SELECT * FROM midibard_playback').first();assert.equal((await collect()).announcement,null);assert.deepEqual(await statement('SELECT * FROM midibard_playback').first(),expired,'chat cannot renew an expired API lease');
+await POST(request({action:'status'}));
+
+status.playback.state='paused';status.playback.nowPlaying.positionMs=5000;await POST(request({action:'status'}));assert.equal((await statement('SELECT playing FROM midibard_playback').first()).playing,0);assert.equal((await collect()).announcement,null,'paused songs are quiet');
 status.playback.state='playing';status.latestEventSequence++;await POST(request({action:'status'}));assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,1,'resume must retain event identity');
 status.playback.state='completed';await POST(request({action:'status'}));status.playback.state='playing';status.playback.nowPlaying.positionMs=0;status.latestEventSequence++;await POST(request({action:'status'}));assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,2,'replay counts a new performance');
+assert.equal((await collect()).announcement,null,'an old companion event cannot claim a fresh replay');
+localEvent={...localEvent,eventId:crypto.randomUUID()};assert.equal((await collect()).announcement,`By Request by Later Listener ♪ ${first.title} — ${first.artist} ♪`,'a replay uses requests waiting for that new performance');
 const currentId=status.playback.nowPlaying.playbackId;
 assert.equal((await POST(request({action:'pause',playbackId:currentId}))).status,200);assert.equal(calls.at(-1).url,connection.url+'/api/v1/playback/pause');assert.deepEqual(JSON.parse(calls.at(-1).body),{playbackId:currentId});
-await statement("INSERT INTO midibard_connection(id,token_hash) VALUES('owner',?)").bind(await hashToken('a'.repeat(64))).run();
-assert.equal((await legacy.POST(new Request('https://songbook.test/api/midibard',{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(64)},body:'{}'}))).status,409,'old companion cannot duplicate API updates');
+assert.equal((await legacy.POST(companionRequest({}))).status,400,'delivery still requires a valid companion event');
 await POST(request({action:'connect'}));assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,2,'reconnection during music takes a baseline');
+// Anonymous requests retain By Request, and ordinary songs have no prefix.
+await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id,requester_name) VALUES ('blank-name',?,'guest',?,?,NULL)").bind(second.id,Date.now()-1,show).run();
+status={...status,latestEventSequence:10,playback:{state:'playing',nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID(),fileName:remotePlaylist.songs[1].fileName,songName:second.title,artist:second.artist,positionMs:0}}};
+await POST(request({action:'status'}));localEvent={...localEvent,eventId:crypto.randomUUID(),file:status.playback.nowPlaying.fileName};
+assert.equal((await collect()).announcement,`By Request ♪ ${second.title} — ${second.artist} ♪`);
+status={...status,latestEventSequence:11,playback:{...status.playback,nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID()}}};await POST(request({action:'status'}));
+localEvent={...localEvent,eventId:crypto.randomUUID()};assert.equal((await collect()).announcement,`♪ ${second.title} — ${second.artist} ♪`);
+status={...status,latestEventSequence:12,playback:{...status.playback,nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID(),fileName:'Unknown tune.mid'}}};await POST(request({action:'status'}));
+localEvent={...localEvent,eventId:crypto.randomUUID(),file:'Unknown tune.mid'};assert.equal((await collect()).announcement,null,'unmatched songs are quiet');
+console.log('Passed: API /say delivery with optional names, blank names, non-requested songs, current Names in /s switch, companion auth, read-only playback, late-request preservation, replay isolation, duplicate-companion suppression, pause/stop, exact filenames and expired-lease protection.');
 failure=401;const denied=await POST(request({action:'status'}));assert.equal(denied.status,401);assert(!(await denied.text()).includes(connection.token));failure=0;
 await POST(request({action:'disconnect'}));assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);assert.equal((await statement('SELECT playing FROM midibard_playback').first()).playing,0);assert.equal((await catalog()).find(s=>s.id===first.id).durationSeconds,181);
 globalThis.fetch=nativeFetch;
