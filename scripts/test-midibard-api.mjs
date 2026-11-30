@@ -11,8 +11,8 @@ function statement(text,args=[]){return {bind(...v){return statement(text,v)},as
 globalThis.TEST_ENV={SONGBOOK_OWNER_EMAIL:'owner@example.test',DB:{prepare:statement,async batch(items){return Promise.all(items.map(i=>i.run()));}}};
 globalThis.TEST_USER={email:'owner@example.test'};
 const dir=mkdtempSync(join(tmpdir(),'midibard-api-test-'));
-await build({stdin:{contents:"export * from './app/api/midibard/native/route.ts';export * as legacy from './app/api/midibard/route.ts';export * from './lib/midibard-api.ts';export * from './lib/midibard-api-lengths.ts';export {songs} from './lib/songs.ts';export {catalog} from './lib/catalog.ts';export {hashToken,fileKey} from './lib/midibard.ts';export {showBudget,setHourLimit} from './lib/show-budget.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'mocks',setup(b){b.onLoad({filter:/songs\.ts$/},args=>({contents:fixtureSongsSource(readFileSync(args.path,'utf8')),loader:'ts'}));b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth'}));b.onLoad({filter:/.*/,namespace:'auth'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
-const {POST,legacy,apiConnectionSchema,planApiLengths,songs,catalog,hashToken,fileKey,showBudget,setHourLimit}=await import(join(dir,'test.mjs'));
+await build({stdin:{contents:"export * from './app/api/midibard/native/route.ts';export * as legacy from './app/api/midibard/route.ts';export * as listenerRequest from './app/api/request/route.ts';export * from './lib/midibard-api.ts';export * from './lib/midibard-api-lengths.ts';export {songs} from './lib/songs.ts';export {catalog} from './lib/catalog.ts';export {hashToken,fileKey} from './lib/midibard.ts';export {showBudget,setHourLimit} from './lib/show-budget.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'mocks',setup(b){b.onLoad({filter:/songs\.ts$/},args=>({contents:fixtureSongsSource(readFileSync(args.path,'utf8')),loader:'ts'}));b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth'}));b.onLoad({filter:/.*/,namespace:'auth'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
+const {POST,legacy,listenerRequest,apiConnectionSchema,planApiLengths,songs,catalog,hashToken,fileKey,showBudget,setHourLimit}=await import(join(dir,'test.mjs'));
 const connection={url:'https://songbook-test.trycloudflare.com',token:'private-api-token'};
 const first=songs[0],second=songs.find(s=>s.title!==first.title);
 const remoteSong=(song,id,ms)=>({songId:id,fileName:song.title+' - '+song.artist+'.mid',name:song.title,artist:song.artist,durationMs:ms,isValid:true});
@@ -34,7 +34,13 @@ globalThis.fetch=async(url,options)=>{
 const request=(body,origin='https://songbook.test')=>new Request('https://songbook.test/api/midibard/native',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({connection,...body})});
 for(const url of ['http://localhost:3333','https://localhost','https://127.0.0.1','https://evil.example','https://good.trycloudflare.com.evil.test','https://good.trycloudflare.com:444','https://user:pass@good.trycloudflare.com','https://good.trycloudflare.com/?token=abc','https://good.trycloudflare.com/other'])assert(!apiConnectionSchema.safeParse({...connection,url}).success,url);
 assert(apiConnectionSchema.safeParse(connection).success);
-globalThis.TEST_USER=null;assert.equal((await POST(request({action:'status'}))).status,403);globalThis.TEST_USER={email:'owner@example.test'};
+const playbackActions=['load-song','play','pause','stop','previous','next','ready-check'];
+for(const user of [null,{email:'listener@example.test'}]){
+ globalThis.TEST_USER=user;
+ for(const action of ['status',...playbackActions])assert.equal((await POST(request({action,playlistId:1,songId:10,playbackId:status.playback.nowPlaying.playbackId}))).status,403,'listeners cannot use '+action);
+}
+globalThis.TEST_USER={email:'owner@example.test'};
+for(const action of playbackActions)assert.equal((await POST(request({action,playlistId:1,songId:10,playbackId:status.playback.nowPlaying.playbackId},'https://evil.test'))).status,403,'owner playback actions require same origin');
 assert.equal((await POST(request({action:'status'},'https://evil.test'))).status,403);assert.equal(calls.length,0);
 assert.equal((await POST(request({action:'connect'}))).status,200);
 assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,0,'connecting must not mark a song played');
@@ -51,6 +57,22 @@ const imported=await (await POST(request({action:'import-lengths',playlistId:1})
 let entries=await catalog();assert.equal(entries.find(s=>s.id===first.id).durationSeconds,181,'round milliseconds up to seconds');assert.equal(entries.find(s=>s.id===second.id).durationSeconds,240);
 assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,0,'length import cannot play songs or clear requests');
 const show=(await statement("SELECT show_id AS id FROM show_state WHERE id='current'").first()).id;
+
+// Receiving a public request while API mode is active only adds it to our queue.
+assert(calls.every(call=>call.method==='GET'),'connecting and length import never send a playback command');
+const requestId=crypto.randomUUID(),beforeRequestCalls=calls.length;
+globalThis.TEST_USER=null;
+const queued=await listenerRequest.POST(new Request('https://songbook.test/api/request',{method:'POST',headers:{Origin:'https://songbook.test','Content-Type':'application/json'},body:JSON.stringify({id:requestId,songId:first.id,action:'load-song',playlistId:1,play:true,connection})}));
+assert.equal(queued.status,200);
+assert.equal(calls.length,beforeRequestCalls,'a listener request is never forwarded to MidiBard or its native request queue');
+assert.equal((await statement('SELECT played_at FROM listener_requests WHERE id=?').bind(requestId).first()).played_at,null);
+assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,0);
+globalThis.TEST_USER={email:'owner@example.test'};
+await POST(request({action:'status'}));
+assert.equal(calls.at(-1).method,'GET','background status polling is read-only at MidiBard');
+assert.equal((await statement('SELECT played_at FROM listener_requests WHERE id=?').bind(requestId).first()).played_at,null,'queued request waits while MidiBard is ready');
+console.log('Passed: public requests remain suggestions, forged play fields cannot control MidiBard, connect/import/poll never start playback, and anonymous/non-owner/cross-origin playback is blocked.');
+
 await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id,requester_name) VALUES ('request-one',?,'listener',?,?,'Example Bard')").bind(first.id,Date.now()-10,show).run();
 await setHourLimit(true);assert.equal((await showBudget(entries)).queuedSeconds,181);
 status={...status,latestEventSequence:2,playback:{...status.playback,state:'playing'}};
@@ -96,6 +118,7 @@ assert.equal((await collect()).announcement,null,'an old companion event cannot 
 localEvent={...localEvent,eventId:crypto.randomUUID()};assert.equal((await collect()).announcement,`By Request by Later Listener ♪ ${first.title} — ${first.artist} ♪`,'a replay uses requests waiting for that new performance');
 const currentId=status.playback.nowPlaying.playbackId;
 assert.equal((await POST(request({action:'pause',playbackId:currentId}))).status,200);assert.equal(calls.at(-1).url,connection.url+'/api/v1/playback/pause');assert.deepEqual(JSON.parse(calls.at(-1).body),{playbackId:currentId});
+assert.equal((await POST(request({action:'load-song',playlistId:1,songId:10}))).status,200);assert.equal(calls.at(-1).url,connection.url+'/api/v1/playback/load-song');assert.deepEqual(JSON.parse(calls.at(-1).body),{playlistId:1,songId:10,play:true},'an explicit owner action may start the chosen song');
 assert.equal((await legacy.POST(companionRequest({}))).status,400,'delivery still requires a valid companion event');
 await POST(request({action:'connect'}));assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,2,'reconnection during music takes a baseline');
 // Anonymous requests retain By Request, and ordinary songs have no prefix.

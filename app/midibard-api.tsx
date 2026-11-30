@@ -40,9 +40,9 @@ export default function MidiBardApi({onChange}:{onChange:()=>void}){
  return <details className="midibard-sync native-midibard" open>
   <summary>♫ MidiBard2 Alpha <span>{connection?status?'API connected':'Checking API connection':'Connect with MidiBard’s API'}</span></summary>
   <div className="midibard-content">
-   <p>Load song lengths, browse playlists and control playback using MidiBard’s own API.</p>
+   <p>Load song lengths, browse playlists and control playback using MidiBard’s own API. <strong>Listener requests wait for your choice.</strong> Connecting and importing lengths do not start music; only your play controls do.</p>
    {!connection?<>
-    <ol><li>In MidiBard2 Alpha, open <strong>Settings → Remote Control</strong>. Enable the server and its Cloudflare tunnel.</li><li>Paste the tunnel’s HTTPS address and your <strong>Remote Control token</strong> below. Use the address without a page path or token.</li></ol>
+    <ol><li>In MidiBard2 Alpha, open <strong>Settings → Remote Control</strong>. Enable the server and its Cloudflare tunnel. Keep <strong>Accept song requests</strong> off in MidiBard when using this songbook’s request page.</li><li>Paste the tunnel’s HTTPS address and your <strong>Remote Control token</strong> below. Use the address without a page path or token.</li></ol>
     <div className="api-connect-fields"><label>MidiBard tunnel address<input type="url" placeholder="https://your-tunnel.trycloudflare.com" autoComplete="off" value={url} onChange={e=>setUrl(e.target.value)}/></label><label>Remote Control token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)}/></label></div>
     <p><small>The token stays in this tab’s memory and is cleared when you disconnect or reload. Keep it private.</small></p>
     <button className="primary-button" disabled={busy||!url.trim()||!token.trim()} onClick={()=>void connect()}>{busy?'Connecting…':'Connect API'}</button>

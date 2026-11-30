@@ -13,6 +13,12 @@ The token stays in the owner tab’s memory. It is sent in a Bearer header to Mi
 
 This first integration accepts MidiBard’s Cloudflare quick-tunnel addresses. Localhost, ngrok and custom tunnel hostnames are not accepted by the hosted songbook. The server has a 10-second request timeout and refuses redirects.
 
+## Performer chooses what plays
+
+Tramatic listener requests only enter the songbook’s waiting queue. They never call MidiBard’s public request API or a playback endpoint. Connection, playlist browsing, song-length import and background polling do not start music. Only an explicit owner action on a play control sends a play/load/ensemble command. The control route requires owner identity and same-origin protection, even if a listener knows a MidiBard API token.
+
+Keep **Accept song requests** off under MidiBard’s own Remote Control → Song Requests settings. This disables its separate built-in queue while leaving its server, playlists, lengths and playback controls available. Turning only **Auto-play requests** off does not isolate that queue from MidiBard’s next-song navigation. Listener requests should use the Tramatic songbook request page.
+
 ## Lengths and controls
 
 Playlist and playback responses contain `durationMs`. The songbook imports the selected playlist using saved filename choices, filename matching and song name/artist metadata. It rounds milliseconds upward to whole seconds. Ignored songs, reset matches, invalid files, missing durations and ambiguous titles are reported for review. No music files are uploaded, and importing lengths does not add songs, play music or complete requests.
