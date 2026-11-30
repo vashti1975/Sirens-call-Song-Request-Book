@@ -1,3 +1,5 @@
+For MidiBard2 Alpha’s existing API, use the [direct API connection](MIDIBARD-API.md). It supports playlist song-length imports and playback controls without the companion below.
+
 # MidiBard companion
 
 Install **Siren's call Song Request Book** through the normal Dalamud plugin installer using the [installer and migration guide](PLUGIN-INSTALLER.md). The shared repository offers a configurable `SongbookSync` variant and the compatible `TramaticSync` variant for existing installations.

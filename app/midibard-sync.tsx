@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import './sync-controls.css';
+import MidiBardApi from './midibard-api';
 import type {Song} from '../lib/songs';
 const installerFeed='https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json';
 type State={connection:null|{paired:number;lastSeen:number|null;lastFile:string|null;lastMatch:string|null;lastIgnored:boolean;refresh:null|{requestedAt:number;confirmedAt:number|null}};unmatched:{id:string;file:string}[];matches:{fileKey:string;songId:string;file:string}[];ignored:{fileKey:string;file:string}[];matchedSongCount:number};
@@ -12,8 +13,8 @@ export default function MidiBardSync({songs,onChange}:{songs:Song[];onChange:()=
  async function action(body:object){setBusy(true);setError('');try{const r=await fetch('/api/midibard/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json() as {error?:string;token?:string};if(!r.ok)throw Error(data.error||'Connection update failed');if(data.token){setToken(data.token);setCopied(false);}if('action' in body&&body.action==='disconnect')setToken('');await refresh();onChange();}catch(e){setError(String(e));}finally{setBusy(false);}}
  const connectionRefresh=state?.connection?.refresh;
  const refreshPending=!!connectionRefresh&&connectionRefresh.confirmedAt===null;
- return <details className="midibard-sync">
-  <summary>♫ MidiBard Sync <span>{refreshPending?'Waiting for refresh':state?.connection?.lastSeen?'Connection received':state?.connection?.paired?'Waiting for companion':'Set up automatic played labels'}{state&&<> · {state.matchedSongCount} of {songs.length} songs matched · {state.matches?.length||0} saved filenames{state.unmatched.length>0&&<> · {state.unmatched.length} to match</>}</>}</span></summary>
+ return <><MidiBardApi onChange={onChange}/><details className="midibard-sync">
+  <summary>Saved matches &amp; companion settings <span>{refreshPending?'Waiting for refresh':state?.connection?.lastSeen?'Connection received':state?.connection?.paired?'Waiting for companion':'Set up automatic played labels'}{state&&<> · {state.matchedSongCount} of {songs.length} songs matched · {state.matches?.length||0} saved filenames{state.unmatched.length>0&&<> · {state.unmatched.length} to match</>}</>}</span></summary>
   <div className="midibard-content" role="region" aria-label="MidiBard Sync controls" tabIndex={0}>
    <p><strong>Dalamud installer</strong> — Install <strong>Siren's call Song Request Book</strong> through <code>/xlplugins</code> using the repository URL in Setup &amp; connection. The companion sends automatic /s announcements and live Playing now labels. Install it on your lead bard only.</p>
    {state?.connection?.lastSeen&&<p className="sync-last-contact">Last contact: {new Date(state.connection.lastSeen).toLocaleString()}.{state.connection.lastFile&&<><br/>Last detected: <strong>{state.connection.lastFile}</strong> — {state.connection.lastIgnored?'ignored':state.connection.lastMatch?`matched to ${state.connection.lastMatch}`:'needs matching below'}.</>}</p>}
@@ -78,5 +79,5 @@ export default function MidiBardSync({songs,onChange}:{songs:Song[];onChange:()=
    {error&&<p role="alert">{error}</p>}
    <p><small>Start new show / reset clears the show’s played labels. The connection, filename matches, and ignored songs stay saved.</small></p>
   </div>
- </details>;
+ </details></>;
 }

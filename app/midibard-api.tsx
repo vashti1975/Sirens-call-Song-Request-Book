@@ -1,0 +1,65 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import type {ApiConnection,ApiStatus,ApiPlaylist,ApiPlaylists} from '../lib/midibard-api';
+import {formatDuration} from '../lib/durations';
+import './midibard-api.css';
+
+export default function MidiBardApi({onChange}:{onChange:()=>void}){
+ const [url,setUrl]=useState(''),[token,setToken]=useState(''),[connection,setConnection]=useState<ApiConnection|null>(null);
+ const [status,setStatus]=useState<ApiStatus|null>(null),[playlists,setPlaylists]=useState<ApiPlaylists>([]),[playlist,setPlaylist]=useState<ApiPlaylist|null>(null);
+ const [playlistId,setPlaylistId]=useState(''),[selectedSong,setSelectedSong]=useState(''),[filter,setFilter]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState(''),[issues,setIssues]=useState<string[]>([]),[apiActive,setApiActive]=useState(false);
+ const active=useRef<ApiConnection|null>(null),onUpdate=useRef(onChange),lock=useRef(false);
+ useEffect(()=>{onUpdate.current=onChange;},[onChange]);
+ useEffect(()=>{let cancelled=false;void fetch('/api/midibard/native',{cache:'no-store'}).then(async response=>{if(response.ok){const value=await response.json() as {active:boolean};if(!cancelled)setApiActive(value.active);}}).catch(()=>{});return()=>{cancelled=true;};},[]);
+ async function call<T>(action:string,extra:object={},using=active.current):Promise<T>{
+  const response=await fetch('/api/midibard/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,connection:using,...extra}),cache:'no-store'});
+  const data=await response.json();if(!response.ok){const error=data as {error?:string};throw new Error(error.error||'Could not complete the MidiBard request.');}return data as T;
+ }
+ useEffect(()=>{
+  if(!connection)return;
+  let cancelled=false;
+  async function poll(){if(lock.current)return;lock.current=true;try{const next=await call<ApiStatus>('status',{},connection);if(!cancelled){setStatus(next);setError('');onUpdate.current();}}catch(e){if(!cancelled){setError(e instanceof Error?e.message:'MidiBard connection failed.');setStatus(null);}}finally{lock.current=false;}}
+  const timer=setInterval(()=>{void poll();},5000);return()=>{cancelled=true;clearInterval(timer);};
+ },[connection]); // Credentials live only in this component, never browser storage.
+ async function run(work:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{await work();}catch(e){setError(e instanceof Error?e.message:'Could not complete the request.');}finally{lock.current=false;setBusy(false);}}
+ async function connect(){await run(async()=>{
+  const next={url:url.trim(),token:token.trim()};
+  const result=await call<ApiStatus>('connect',{},next);active.current=next;setConnection(next);setStatus(result);setToken('');setApiActive(true);
+  setMessage('Connected. Start a new song to update Playing now. Keep this owner tab open during your show.');
+  setPlaylists((await call<{playlists:ApiPlaylists}>('playlists',{},next)).playlists);
+  setPlaylist(null);setPlaylistId('');setSelectedSong('');onUpdate.current();
+ });}
+ async function choosePlaylist(value:string){setPlaylistId(value);setSelectedSong('');setIssues([]);setMessage('');setPlaylist(null);if(value)await run(async()=>setPlaylist(await call<ApiPlaylist>('playlist',{playlistId:Number(value)})));}
+ async function disconnect(){await run(async()=>{await call('disconnect');active.current=null;setConnection(null);setStatus(null);setPlaylists([]);setPlaylist(null);setToken('');setIssues([]);setApiActive(false);setMessage('API disconnected. Saved song lengths and filename matches are kept.');onUpdate.current();});}
+ async function importLengths(){if(!playlist)return;await run(async()=>{const result=await call<{matched:number;issues:string[]}>('import-lengths',{playlistId:playlist.id});setMessage(`${result.matched} song lengths loaded from ${playlist.name}.`);setIssues(result.issues);onUpdate.current();});}
+ async function control(action:string){await run(async()=>{await call(action,{playbackId:status?.playback.nowPlaying?.playbackId});setStatus(await call<ApiStatus>('status'));onUpdate.current();});}
+ const now=status?.playback.nowPlaying,controls=status?.controls;
+ const options=(playlist?.songs||[]).filter(song=>!filter||`${song.name} ${song.artist} ${song.fileName}`.toLowerCase().includes(filter.toLowerCase()));
+ const selected=playlist?.songs.find(song=>String(song.songId)===selectedSong);
+ return <details className="midibard-sync native-midibard" open>
+  <summary>♫ MidiBard2 Alpha <span>{connection?status?'API connected':'Checking API connection':'Connect with MidiBard’s API'}</span></summary>
+  <div className="midibard-content">
+   <p>Load song lengths, browse playlists and control playback using MidiBard’s own API.</p>
+   {!connection?<>
+    <ol><li>In MidiBard2 Alpha, open <strong>Settings → Remote Control</strong>. Enable the server and its Cloudflare tunnel.</li><li>Paste the tunnel’s HTTPS address and your <strong>Remote Control token</strong> below. Use the address without a page path or token.</li></ol>
+    <div className="api-connect-fields"><label>MidiBard tunnel address<input type="url" placeholder="https://your-tunnel.trycloudflare.com" autoComplete="off" value={url} onChange={e=>setUrl(e.target.value)}/></label><label>Remote Control token<input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)}/></label></div>
+    <p><small>The token stays in this tab’s memory and is cleared when you disconnect or reload. Keep it private.</small></p>
+    <button className="primary-button" disabled={busy||!url.trim()||!token.trim()} onClick={()=>void connect()}>{busy?'Connecting…':'Connect API'}</button>
+    {apiActive&&<p>API mode is selected. Reconnect to resume live updates, or <button className="edit-button" disabled={busy} onClick={()=>void disconnect()}>Stop API updates</button> to return to the companion.</p>}
+   </>:<>
+    <p role="status">{now?<><strong>{now.songName||now.fileName}</strong>{now.artist&&<> — {now.artist}</>} · {status?.playback.state} · {formatDuration(now.positionMs/1000)} / {formatDuration(now.durationMs/1000)}</>:'Ready for a song in MidiBard.'}</p>
+    <div className="queue-actions">
+     {([['previous','Previous',controls?.canPrevious],['play','Play / resume',controls?.canPlay],['pause','Pause',controls?.canPause],['stop','Stop',controls?.canStop],['next','Next',controls?.canNext],['ready-check','Start ensemble',controls?.canStartEnsemble]] as const).map(([action,label,enabled])=><button className="edit-button" key={action} disabled={busy||!enabled} onClick={()=>void control(action)}>{label}</button>)}
+    </div>
+    <div className="api-playlist-fields"><label>Playlist<select value={playlistId} disabled={busy} onChange={e=>void choosePlaylist(e.target.value)}><option value="">Choose playlist…</option>{playlists.map(p=><option key={p.id} value={p.id}>{p.name} ({p.songCount})</option>)}</select></label><button className="primary-button" disabled={busy||!playlist} onClick={()=>void importLengths()}>{busy?'Working…':'Load song lengths'}</button></div>
+    <p><small>Lengths are matched to your existing songbook. Missing or ambiguous matches appear below. When arrangements differ, the longest length is kept for the one-hour request limit.</small></p>
+    {playlist&&<div className="api-playlist-fields"><label>Search playlist<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Song or artist"/></label><label>Song<select value={selectedSong} onChange={e=>setSelectedSong(e.target.value)} disabled={busy}><option value="">Choose song…</option>{options.map(song=><option key={song.songId} value={song.songId}>{song.name||song.fileName}{song.artist?' — '+song.artist:''} · {song.durationMs>0?formatDuration(song.durationMs/1000):'length unavailable'}</option>)}</select></label><button className="edit-button" disabled={busy||!selected?.isValid||!controls?.canLoad} onClick={()=>void run(async()=>{await call('load-song',{playlistId:playlist.id,songId:Number(selectedSong)});setStatus(await call<ApiStatus>('status'));onUpdate.current();})}>Play selected song</button></div>}
+    <p>Keep this owner tab open for Playing now and request completion. API mode takes over playback updates from the old songbook companion. For in-game song announcements, use MidiBard’s own Post Song settings; this API does not send the songbook’s requester names to chat.</p>
+    <button className="edit-button" disabled={busy} onClick={()=>void disconnect()}>Disconnect API</button>
+   </>}
+   {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
+   {!!issues.length&&<details className="sync-section"><summary>Review song lengths ({issues.length})</summary><ul className="api-issues">{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></details>}
+  </div>
+ </details>;
+}
