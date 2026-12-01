@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Copy, MapPin } from "lucide-react";
-import { locationPin, locationText, type PlayingLocation } from "../lib/playing-location";
+import { locationPin, locationText, performanceLabel, type PlayingLocation } from "../lib/playing-location";
 
 export default function PlayingAt() {
   const [location, setLocation] = useState<PlayingLocation | null>(null);
@@ -33,14 +33,16 @@ export default function PlayingAt() {
     try { await navigator.clipboard.writeText(locationText(location!)); setMessage("Location copied"); }
     catch { setMessage("Couldn’t copy. Select the location text to copy it."); }
   }
-  return <div className="playing-at" role="status" aria-live="polite" aria-label="Current performance location">
-    <MapPin size={16} aria-hidden="true"/>
-    <p><strong>Playing at</strong> <span>{location.name}</span>
-      {(location.world || location.dataCenter) && <span className="location-detail"> · {[location.dataCenter, location.world].filter(Boolean).join(" / ")}</span>}
-      {location.address && <span className="location-detail"> · {location.address}</span>}
-      {(location.zone !== location.name || location.x !== null) && <span className="location-detail"> · {locationPin(location)}</span>}
-    </p>
-    <button type="button" onClick={copyLocation} aria-label="Copy performance location"><Copy size={13} aria-hidden="true"/>Copy</button>
+  return <section id="performance-location" className="playing-at" role="status" aria-live="polite" aria-label="Current performance location" tabIndex={-1}>
+    <div className="playing-at-heading"><MapPin size={20} aria-hidden="true"/><strong>Performing at this location now</strong></div>
+    <div className="playing-at-details">
+      <span className="performance-type">{performanceLabel(location)}</span>
+      <p className="playing-at-name">{location.name}</p>
+      {(location.world || location.dataCenter) && <p className="location-detail location-world"><span className="sr-only">Data center and world: </span>{[location.dataCenter, location.world].filter(Boolean).join(" / ")}</p>}
+      {location.address && <p className="location-detail location-address">{location.address}</p>}
+      {location.kind !== "text" && (location.zone !== location.name || location.x !== null) && <p className="location-detail location-pin">{locationPin(location)}</p>}
+    </div>
+    <button type="button" onClick={copyLocation} aria-label="Copy performance location"><Copy size={17} aria-hidden="true"/>Copy location</button>
     {message && <span className="location-copy-message" role="status">{message}</span>}
-  </div>;
+  </section>;
 }

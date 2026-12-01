@@ -2,9 +2,10 @@
 import {useEffect,useRef,useState} from "react";
 import {createRequestRefresh} from "../lib/request-refresh";
 import type {ListenerFeedback} from "../lib/feedback";
-export default function OwnerFeedback(){
+export default function OwnerFeedback({onCountChange}:{onCountChange?:(count:number)=>void}){
  const [comments,setComments]=useState<ListenerFeedback[]>([]),[loaded,setLoaded]=useState(false),[error,setError]=useState(""),[busy,setBusy]=useState(false),[lastArchived,setLastArchived]=useState<ListenerFeedback|null>(null);
  const refresh=useRef(createRequestRefresh()).current,writing=useRef(false);
+ useEffect(()=>{if(loaded)onCountChange?.(comments.length);},[comments.length,loaded,onCountChange]);
  async function load(){if(writing.current)return;await refresh.run(async signal=>{const r=await fetch("/api/feedback",{cache:"no-store",signal});if(!r.ok)throw new Error("Couldn’t load listener feedback.");return await r.json() as {comments:ListenerFeedback[]};},data=>{setComments(data.comments);setLoaded(true);setError("");},e=>setError(e instanceof Error?e.message:"Unable to load feedback."));}
  useEffect(()=>{void load();const resume=()=>{if(document.visibilityState!=="hidden")void load();};const timer=setInterval(resume,5000);window.addEventListener("focus",resume);return()=>{clearInterval(timer);window.removeEventListener("focus",resume);refresh.invalidate();};},[]);
  async function archive(comment:ListenerFeedback,undo=false){

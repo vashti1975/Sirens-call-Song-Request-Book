@@ -10,7 +10,8 @@ export const cityLocations = [
 ] as const;
 
 export type PlayingLocation = {
-  kind: "city" | "venue";
+  kind: "city" | "venue" | "text";
+  performanceType?: "popup" | "venue";
   name: string;
   dataCenter: string;
   world: string;
@@ -22,6 +23,11 @@ export type PlayingLocation = {
 export type SavedVenue = { id: string; location: PlayingLocation };
 export type LocationSettings = { current: PlayingLocation | null; venues: SavedVenue[] };
 
+export function performanceLabel(location: PlayingLocation) {
+  return (location.performanceType ?? (location.kind === "venue" ? "venue" : "popup")) === "venue"
+    ? "At a venue" : "Pop-up performance";
+}
+
 export function locationPin(location: PlayingLocation) {
   return location.x !== null && location.y !== null
     ? `${location.zone} (X: ${location.x.toFixed(1)}, Y: ${location.y.toFixed(1)})`
@@ -29,8 +35,13 @@ export function locationPin(location: PlayingLocation) {
 }
 
 export function locationText(location: PlayingLocation) {
+  if (location.kind === "text") return location.name;
   return [location.name, [location.dataCenter, location.world].filter(Boolean).join(" / "), location.address, locationPin(location)]
     .filter((part, index, all) => part && all.indexOf(part) === index).join(" · ");
+}
+
+export function textPlayingLocation(text: string): PlayingLocation {
+  return {kind: "text", name: text.trim(), zone: "", dataCenter: "", world: "", address: "", x: null, y: null};
 }
 
 // Read the expanded text copied from the chat log, never the unresolved <flag> tag.

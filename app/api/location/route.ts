@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isOwner, sameOrigin, privateHeaders } from "../../../lib/owner";
-import { deleteVenue, locationSettings, playingLocationSchema, saveVenue, setPlayingLocation } from "../../../lib/playing-location-store";
+import { deleteVenue, locationSettings, playingLocationSchema, saveVenueAndShow, setPlayingLocation } from "../../../lib/playing-location-store";
 
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   if (data.action === "hide") await setPlayingLocation(null);
   if (data.action === "save-venue") {
     if (data.location.kind !== "venue") return Response.json({error: "Choose Venue to save an address."}, {status: 400, headers: privateHeaders});
-    await saveVenue(data.id, data.location);
+    await saveVenueAndShow(data.id, data.location);
   }
   if (data.action === "delete-venue") await deleteVenue(data.id);
   return Response.json(await locationSettings(), {headers: privateHeaders});

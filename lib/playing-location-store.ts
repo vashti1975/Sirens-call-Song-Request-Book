@@ -4,10 +4,12 @@ import type { LocationSettings, PlayingLocation } from "./playing-location";
 
 const shortText = (length: number) => z.string().trim().max(length).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 export const playingLocationSchema = z.object({
-  kind: z.enum(["city", "venue"]), name: shortText(100).refine(Boolean),
-  dataCenter: shortText(60), world: shortText(60), zone: shortText(120).refine(Boolean),
+  kind: z.enum(["city", "venue", "text"]), performanceType: z.enum(["popup", "venue"]).optional(), name: shortText(120).refine(Boolean),
+  dataCenter: shortText(60), world: shortText(60), zone: shortText(120),
   address: shortText(240), x: z.number().finite().min(0).max(100).nullable(), y: z.number().finite().min(0).max(100).nullable(),
 }).refine(value => (value.x === null) === (value.y === null), {message: "Enter both X and Y coordinates."})
+  .refine(value => value.kind === "text" || !!value.zone, {message: "Enter the zone."})
+  .refine(value => value.kind !== "text" || (!value.zone && !value.dataCenter && !value.world && !value.address && value.x === null && value.y === null), {message: "Use only the performance location text in simple mode."})
   .refine(value => value.kind !== "venue" || !!value.address, {message: "Enter the venue address."});
 
 // Independent settings in the existing key/value store survive new-show resets.
@@ -29,8 +31,12 @@ export async function setPlayingLocation(location: PlayingLocation | null) {
   await env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('playing-location',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(JSON.stringify(location)).run();
 }
 
-export async function saveVenue(id: string, location: PlayingLocation) {
-  await env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind("playing-venue:" + id, JSON.stringify(location)).run();
+export async function saveVenueAndShow(id: string, location: PlayingLocation) {
+  const value = JSON.stringify(location);
+  await env.DB!.batch([
+    env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind("playing-venue:" + id, value),
+    env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('playing-location',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(value),
+  ]);
 }
 
 export async function deleteVenue(id: string) {

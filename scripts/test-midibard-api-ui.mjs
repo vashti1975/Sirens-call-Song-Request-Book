@@ -1,0 +1,71 @@
+import {build} from 'esbuild';
+import assert from 'node:assert/strict';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const dir=mkdtempSync(join(tmpdir(),'midibard-ui-'));
+const saved={fetch:globalThis.fetch,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval};
+let slots=[],cursor=0,effects=[],tree,timer,dashboard=false,settingsVisible=true;
+const hooks={
+ useState(initial){const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],next=>{slots[i]=typeof next==='function'?next(slots[i]):next;}];},
+ useRef(initial){const i=cursor++;return slots[i]??=( {current:initial} );},
+ useEffect(effect,deps){const i=cursor++,old=slots[i];if(!old||!deps||deps.some((v,j)=>v!==old.deps?.[j])){slots[i]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[i].cleanup?.();slots[i].cleanup=effect();});}}
+};
+globalThis.UI_TEST_HOOKS=hooks;
+globalThis.sessionStorage={getItem:()=>JSON.stringify({url:'https://ui-test.trycloudflare.com',token:'fixture-token'}),setItem(){},removeItem(){}};
+globalThis.setInterval=callback=>{timer=callback;return 1;};globalThis.clearInterval=()=>{timer=null;};
+const calls=[];
+let pendingStatus=null,failImport=false,failPlaylist=false;
+const status={latestEventSequence:1,playback:{state:'idle',nowPlaying:null},controls:{}};
+const playlist={id:1,name:'octets',songs:[{songId:1,name:'Example',artist:'Artist',fileName:'example.mid',durationMs:180000,isValid:true}]};
+globalThis.fetch=async(_url,options)=>{
+ if(!options)return Response.json({active:false});
+ const {action}=JSON.parse(options.body);calls.push(action);
+ if(action==='status'&&pendingStatus)return pendingStatus;
+ if(action==='status'||action==='connect')return Response.json(status);
+ if(action==='playlists')return Response.json({playlists:[{id:1,name:'octets',songCount:221}]});
+ if(action==='playlist')return failPlaylist?Response.json({error:'Playlist could not be read.'},{status:502}):Response.json(playlist);
+ if(action==='import-lengths')return failImport?Response.json({error:'Song length import failed.'},{status:502}):Response.json({matched:1,issues:[]});
+ throw Error('Unexpected request '+action);
+};
+try{
+ await build({entryPoints:['app/midibard-api.tsx'],bundle:true,platform:'node',format:'esm',jsx:'automatic',outfile:join(dir,'panel.mjs'),plugins:[{name:'hooks',setup(b){b.onResolve({filter:/^react\/jsx-runtime$/},()=>({path:'jsx',namespace:'jsx'}));b.onLoad({filter:/.*/,namespace:'jsx'},()=>({contents:'export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment=Symbol.for("test.fragment");'}));b.onResolve({filter:/^react$/},()=>({path:'hooks',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const {useState,useRef,useEffect}=globalThis.UI_TEST_HOOKS;'}));}}]});
+ const {default:Panel}=await import(join(dir,'panel.mjs'));
+ function render(){cursor=0;effects=[];tree=Panel({onChange:()=>{},dashboard,settingsVisible,onOpenSetup:()=>{settingsVisible=true;}});for(const effect of effects)effect();}
+ async function settle(){for(let i=0;i<8;i++){await new Promise(resolve=>setImmediate(resolve));render();}}
+ function nodes(node){if(!node||typeof node!=='object')return [];if(Array.isArray(node))return node.flatMap(child=>nodes(child));return [node,...nodes(node.props?.children)];}
+ function label(node){if(node==null||typeof node==='boolean')return '';if(typeof node!=='object')return String(node);if(Array.isArray(node))return node.map(label).join('');return label(node.props?.children);}
+ function button(text){const found=nodes(tree).find(node=>node.type==='button'&&label(node)===text);assert(found,'button '+text);return found;}
+ const text=()=>label(tree);
+ render();await settle();button('Connect API').props.onClick();await settle();
+ assert(text().includes('API connected'));
+ let finishPoll;pendingStatus=new Promise(resolve=>{finishPoll=resolve;});timer();
+ const select=nodes(tree).find(node=>node.type==='select');select.props.onChange({target:{value:'1'}});await settle();
+ assert.equal(calls.filter(action=>action==='playlist').length,0,'selection waits for an in-flight status check');
+ assert(button('Working…').props.disabled,'pending action stays visibly busy');
+ finishPoll(Response.json(status));pendingStatus=null;await settle();
+ assert.equal(calls.filter(action=>action==='playlist').length,1,'selection is never silently dropped by background polling');
+ assert.equal(button('Load song lengths').props.disabled,false);
+ assert(text().includes('1 songs loaded from octets'));
+ failImport=true;button('Load song lengths').props.onClick();await settle();assert(text().includes('Song length import failed.'));
+ timer();await settle();assert(text().includes('Song length import failed.'),'successful polling cannot erase an import error');
+ assert.equal(button('Load song lengths').props.disabled,false,'import failure leaves a usable retry');
+ failImport=false;button('Load song lengths').props.onClick();await settle();assert(text().includes('1 song lengths loaded from octets.'));assert(!text().includes('Song length import failed.'));
+ failPlaylist=true;select.props.onChange({target:{value:'1'}});await settle();assert(text().includes('Playlist could not be read.'));assert.equal(button('Retry playlist').props.disabled,false);
+ timer();await settle();assert(text().includes('Playlist could not be read.'),'successful polling cannot erase a playlist error');
+ failPlaylist=false;button('Retry playlist').props.onClick();await settle();assert.equal(button('Load song lengths').props.disabled,false);assert(!text().includes('Playlist could not be read.'));
+ dashboard=true;settingsVisible=false;render();
+ assert(nodes(tree).find(node=>node.props?.id==='owner-connection-settings').props.hidden,'connection tools are hidden in the live view');
+ assert(text().includes('API connected'));
+ const connects=calls.filter(action=>action==='connect').length;
+ timer();await settle();assert.equal(calls.at(-1),'status','live updates continue with setup hidden');
+ settingsVisible=true;render();assert.equal(nodes(tree).find(node=>node.props?.id==='owner-connection-settings').props.hidden,false);
+ assert.equal(button('Load song lengths').props.disabled,false,'selected playlist survives changing sections');
+ settingsVisible=false;render();assert.equal(calls.filter(action=>action==='connect').length,connects,'changing sections never reconnects or starts music');
+ assert(!calls.some(action=>['play','load-song','ready-check'].includes(action)),'connection, polling, selection and imports cannot start music');
+ console.log('Passed: playlist selection waits for polling, action errors survive healthy polls, failed playlist/import can be retried, import success stays visible, no playback commands.');
+}finally{
+ for(const slot of slots)slot?.cleanup?.();
+ Object.assign(globalThis,saved);delete globalThis.UI_TEST_HOOKS;delete globalThis.sessionStorage;rmSync(dir,{recursive:true,force:true});
+}

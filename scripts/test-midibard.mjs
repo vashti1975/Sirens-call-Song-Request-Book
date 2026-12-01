@@ -1,4 +1,3 @@
-import {fixtureSongsSource,songFixtures} from "./fixtures/catalog.mjs";
 import {build} from 'esbuild';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync,mkdtempSync,writeFileSync} from 'node:fs';
@@ -10,8 +9,8 @@ for(const name of readdirSync('drizzle').filter(n=>n.endsWith('.sql')).sort())sq
 function statement(text,args=[]){return {bind(...v){return statement(text,v)},async run(){return sql.prepare(text).run(...args)},async first(){return sql.prepare(text).get(...args)||null},async all(){return {results:sql.prepare(text).all(...args)}}};}
 globalThis.TEST_ENV={SONGBOOK_OWNER_EMAIL:'owner@example.test',DB:{prepare:statement,async batch(items){const r=[];for(const i of items)r.push(await i.run());return r}}};
 globalThis.TEST_USER=null;
-const dir=mkdtempSync(join(tmpdir(),'songbook-test-'));
-await build({stdin:{contents:"export * from './app/api/midibard/route.ts'; export * as manage from './app/api/midibard/manage/route.ts'; export * as ownerManage from './app/api/manage/route.ts'; export {catalog} from './lib/catalog.ts'; export {fileKey,hashToken,matchSong,syncTables} from './lib/midibard.ts'; export {songs} from './lib/songs.ts'; export {showStatuses} from './lib/show.ts'; export {announcementText} from './lib/playback.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'env',setup(b){b.onLoad({filter:/songs\.ts$/},args=>({contents:fixtureSongsSource(readFileSync(args.path,"utf8")),loader:"ts"}));b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth-mock'}));b.onLoad({filter:/.*/,namespace:'auth-mock'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
+const dir=mkdtempSync(join(tmpdir(),'tramatic-test-'));
+await build({stdin:{contents:"export * from './app/api/midibard/route.ts'; export * as manage from './app/api/midibard/manage/route.ts'; export * as ownerManage from './app/api/manage/route.ts'; export {catalog} from './lib/catalog.ts'; export {fileKey,hashToken,matchSong,syncTables} from './lib/midibard.ts'; export {songs} from './lib/songs.ts'; export {showStatuses} from './lib/show.ts'; export {announcementText} from './lib/playback.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'env',setup(b){b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth-mock'}));b.onLoad({filter:/.*/,namespace:'auth-mock'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
 const {GET,POST,manage,ownerManage,catalog,fileKey,hashToken,matchSong,syncTables,songs,showStatuses,announcementText}=await import(join(dir,'test.mjs'));
 assert.equal((await GET(new Request('https://test/api/midibard'))).status,401);
 await syncTables();
@@ -23,18 +22,26 @@ assert.equal(matchSong(song.title+'.mid',songs)?.title,song.title);
 assert.equal(matchSong('same.mid',[{...song,id:'a',title:'same',artist:'one'},{...song,id:'b',title:'same',artist:'two'}]),undefined);
 // Real decorated filenames plus all catalogue titles/sources.
 for(const entry of songs){
- const filename=`(${entry.set})♪♪  ${entry.title} -${entry.artist} ♪♪ Octet Songbook.mid`;
+ const filename=`(${entry.set})♪♪  ${entry.title} -${entry.artist} ♪♪ Octet Tramatiz.mid`;
  const matched=matchSong(filename,songs);
  assert.equal(matched?.title,entry.title,filename);
  assert.equal(matched?.artist,entry.artist,filename);
 }
+assert.equal(matchSong("(C)♪♪  American Honky-Tonk Bar Association -Garth Brooks ♪♪ Octet Tramatiz.mid",songs)?.title,"American Honky-Tonk Bar Association");
+assert.equal(matchSong("(Anime)♪♪Merry Go Round of Life from Howls Moving Castle - ♪♪ Octet Tramatiz.mid",songs)?.title,"Merry-Go-Round of Life");
+assert.equal(matchSong("(Anime)♪♪ Isabellas lullaby -The promised neverland ♪♪ - Octet Tramatiz.mid",songs)?.title,"Isabella’s Lullaby");
+assert.equal(matchSong("(C)♪♪ Imagine -Different cover artist ♪♪ Octet Tramatiz.mid",songs)?.title,'Imagine');
 assert.equal(matchSong("Completely unknown tune.mid",songs),undefined);
 const versions=[{...song,id:'a',title:'same',artist:'one'},{...song,id:'b',title:'same',artist:'two'}];
-assert.equal(matchSong('(Game)♪♪ same ♪♪ Octet Songbook.mid',versions),undefined);
-assert.equal(matchSong('(Game)♪♪ same -two ♪♪ Octet Songbook.mid',versions)?.id,'b');
-assert.equal(matchSong('(Game) same -unknown source - Octet Songbook.mid',versions),undefined);
-assert.equal(matchSong('SoloFactory - Unknown Tune.mid',[{...song,title:'Solo',id:'solo'}]),undefined);
-assert.equal(matchSong('Solo Suite - different source.mid',[{...song,title:'Solo',id:'solo'},{...song,title:'Solo Suite',id:'angel'}])?.id,'angel');
+assert.equal(matchSong('(Game)♪♪ same ♪♪ Octet Tramatiz.mid',versions),undefined);
+assert.equal(matchSong('(Game)♪♪ same -two ♪♪ Octet Tramatiz.mid',versions)?.id,'b');
+assert.equal(matchSong('(FF) Clash at the big bridge - FF many - Octet Tramatiz .mid',songs)?.id,'final-fantasy-4');
+assert.equal(matchSong('(FF) Dancing Mad - Final Fantasy VI III - Octet Tramatiz.mid',songs)?.id,'final-fantasy-5');
+assert.equal(matchSong('(Disney) Into The Unknown Panic! At The Disco - Octet Tramatiz.mid',songs)?.id,'disney-4');
+assert.equal(matchSong('(Anime) Lend Me Your Voice - Bella - Octet Tramatiz.mid',songs)?.id,'anime-5');
+assert.equal(matchSong('(Game) same -unknown source - Octet Tramatiz.mid',versions),undefined);
+assert.equal(matchSong('OneRepublic - Unknown Tune.mid',[{...song,title:'One',id:'one'}]),undefined);
+assert.equal(matchSong('One Winged Angel - different source.mid',[{...song,title:'One',id:'one'},{...song,title:'One Winged Angel',id:'angel'}])?.id,'angel');
 const request=(body)=>new Request('https://test/api/midibard',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
 const initialShow=(await (await GET(new Request('https://test/api/midibard',{headers:{Authorization:'Bearer '+token}}))).json()).showId;
 const event={file:song.title+'.mid',eventId:crypto.randomUUID(),showId:initialShow,startedAt:Date.now()};
@@ -55,17 +62,17 @@ assert.equal((await (await POST(request({...unknown,eventId:crypto.randomUUID()}
 assert.equal((await manage.GET()).status,403);
 globalThis.TEST_USER={email:'owner@example.test'};
 const entries=await catalog();
-assert.equal(entries.length,songFixtures.length);
+assert.equal(entries.length,220);
 const playsBefore=(await statement('SELECT COUNT(*) AS n FROM show_plays').first()).n;
 for(const entry of entries){
- const file=`(${entry.set})♪♪ ${entry.title} -${entry.artist} ♪♪ Octet Songbook.mid`;
+ const file=`(${entry.set})♪♪ ${entry.title} -${entry.artist} ♪♪ Octet Tramatiz.mid`;
  await statement('INSERT INTO midibard_events (id,show_id,file_name,song_id,created_at) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),'previous-show',file,entry.id,1).run();
 }
 const manualFile=entries[1].title+'.mid';
 await statement('INSERT INTO midibard_aliases (file_key,song_id) VALUES (?,?)').bind(fileKey(manualFile),song.id).run();
 await statement('INSERT INTO midibard_events (id,show_id,file_name,song_id,created_at) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),'previous-show',manualFile,song.id,1).run();
 let saved=await (await manage.GET()).json();
-assert.equal(saved.matchedSongCount,songFixtures.length);
+assert.equal(saved.matchedSongCount,220);
 assert(saved.matches.length>saved.matchedSongCount,'filename variants must not inflate the matched song count');
 assert.equal(saved.matches.find(m=>m.fileKey===fileKey(manualFile)).songId,song.id,'owner choices survive recovery');
 assert.equal((await statement('SELECT COUNT(*) AS n FROM show_plays').first()).n,playsBefore,'history recovery must not mark songs played in this show');
@@ -83,7 +90,7 @@ saved=await (await manage.GET()).json();
 assert(saved.matches.some(m=>m.fileKey===fileKey(event.file)&&m.songId===song.id));
 assert.equal((await (await POST(request({...event,eventId:crypto.randomUUID()}))).json()).matched,true);
 assert(!saved.matches.some(m=>m.fileKey===fileKey('Completely unknown tune.mid')));
-console.log('Passed: automatic match persistence, fixture-catalog history recovery, separate filename/song counts, owner choice preservation, repeat safety, reset and rematching.');
+console.log('Passed: automatic match persistence, 220-song history recovery, separate filename/song counts, owner choice preservation, repeat safety, reset and rematching.');
 await statement("INSERT INTO show_state (id,show_id) VALUES ('current','new-show') ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").run();
 assert.equal((await POST(request({...event,eventId:crypto.randomUUID()}))).status,409);
 assert.equal((await statement("SELECT COUNT(*) AS n FROM show_plays WHERE show_id='new-show'").first()).n,0);
@@ -94,9 +101,9 @@ console.log('Passed: authentication, exact and ambiguous matching, queue clearin
 const liveShow='new-show';
 const firstSong=entries[0],secondSong=entries.find(s=>s.id!==firstSong.id&&s.title!==firstSong.title);
 const liveEvent={file:firstSong.title+'.mid',eventId:crypto.randomUUID(),showId:liveShow,startedAt:Date.now()};
-await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name) VALUES ('live-one',?,'v',?,?,'Example Bard'),('live-two',?,'v',?,?,'Another Bard'),('live-three',?,'v',?,?,'Example Bard')").bind(firstSong.id,Date.now(),liveShow,firstSong.id,Date.now(),liveShow,firstSong.id,Date.now(),liveShow).run();
+await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name) VALUES ('live-one',?,'v',?,?,'Trama Gesi'),('live-two',?,'v',?,?,'Zeal Ankokushi'),('live-three',?,'v',?,?,'Trama Gesi')").bind(firstSong.id,Date.now(),liveShow,firstSong.id,Date.now(),liveShow,firstSong.id,Date.now(),liveShow).run();
 let liveResult=await (await POST(request(liveEvent))).json();
-assert.equal(liveResult.announcement,`By Request by Example Bard & Another Bard ♪ ${firstSong.title} — ${firstSong.artist} ♪`);
+assert.equal(liveResult.announcement,`By Request by Trama Gesi & Zeal Ankokushi ♪ ${firstSong.title} — ${firstSong.artist} ♪`);
 let liveStatuses=await showStatuses(entries);assert.equal(liveStatuses[firstSong.id].playing,true);assert.equal(liveStatuses[secondSong.id].playing,false);
 // A later request stays pending through heartbeats and event retries.
 await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id) VALUES ('later',?,'v',?,?)").bind(firstSong.id,Date.now()+1,liveShow).run();
@@ -112,7 +119,7 @@ assert.equal((await POST(request(state(false)))).status,409,'old stop cannot cle
 assert.equal((await (await POST(request(liveEvent))).json()).announcement,null,'old retry cannot announce an earlier song');
 liveStatuses=await showStatuses(entries);assert.equal(liveStatuses[firstSong.id].playing,false);assert.equal(liveStatuses[secondSong.id].playing,true);
 await statement("UPDATE midibard_playback SET updated_at=?").bind(Date.now()-21000).run();assert.equal((await showStatuses(entries))[secondSong.id].playing,false,'disconnect expires the live label');
-assert(!JSON.stringify(liveStatuses).includes('Example Bard'));assert(!JSON.stringify(liveStatuses).includes('announcement'));
+assert(!JSON.stringify(liveStatuses).includes('Trama Gesi'));assert(!JSON.stringify(liveStatuses).includes('announcement'));
 assert.equal(announcementText(firstSong,[{requesterName:null}]),`By Request ♪ ${firstSong.title} — ${firstSong.artist} ♪`);
 const safe=announcementText({...firstSong,title:'曲'.repeat(200),artist:'演'.repeat(200)},[{requesterName:'Name\n/s <pos> '+ '字'.repeat(80)}]);
 assert(!/[<>\n\r\x00-\x1f]/.test(safe));assert(new TextEncoder().encode(safe).length<450);assert(safe.endsWith(' ♪'));
@@ -145,7 +152,7 @@ assert((await (await POST(request({...hiddenStart,eventId:crypto.randomUUID()}))
 console.log('Passed: names on/off in real companion responses, existing event retry/heartbeat filtering, no-name request format keeps title/artist, ordinary songs unchanged, owner names remain available, and re-enabling restores future named announcements.');
 
 // Ignoring is a persistent filename choice, isolated from request-book songs.
-const soloFile='Fixture Solo Artist - Solo Version 7.mid';
+const soloFile='Christina Aguilera - Hurt 7.mid';
 const solo={file:soloFile,eventId:crypto.randomUUID(),showId:liveShow,startedAt:Date.now()};
 assert.equal((await (await POST(request(solo))).json()).matched,false);
 globalThis.TEST_USER=null;
@@ -162,10 +169,10 @@ assert.equal((await manage.POST(action({action:'ignore',id:solo.eventId}))).stat
 assert.equal((await (await manage.GET()).json()).ignored.filter(e=>e.fileKey===fileKey(soloFile)).length,1);
 
 // Even a recognizable filename and a stale alias cannot override the ignore.
-await statement('INSERT INTO song_edits (id,title,artist,song_set,note,updated_at) VALUES (?,?,?,?,?,?)').bind('test-solo','Solo Version 7','Fixture Solo Artist','Pop/Soft Rock','',Date.now()).run();
+await statement('INSERT INTO song_edits (id,title,artist,song_set,note,updated_at) VALUES (?,?,?,?,?,?)').bind('test-solo','Hurt 7','Christina Aguilera','Pop/Soft Rock','',Date.now()).run();
 await statement('INSERT INTO midibard_aliases(file_key,song_id) VALUES (?,?)').bind(fileKey(soloFile),secondSong.id).run();
 await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id) VALUES('solo-must-not-complete',?,'v',?,?)").bind(secondSong.id,Date.now(),liveShow).run();
-const soloReplay={...solo,file:'C:\\Solos\\Fixture Solo Artist - Solo Version 7.MID',eventId:crypto.randomUUID(),startedAt:Date.now()};
+const soloReplay={...solo,file:'C:\\Solos\\Christina Aguilera - Hurt 7.MID',eventId:crypto.randomUUID(),startedAt:Date.now()};
 assert.deepEqual(await (await POST(request(soloReplay))).json(),{ok:true,matched:false,announcement:null});
 assert.equal((await statement("SELECT played_at FROM listener_requests WHERE id='solo-must-not-complete'").first()).played_at,null);
 assert(!(await showStatuses(await catalog()))[secondSong.id].playing);
@@ -173,8 +180,8 @@ const soloHeartbeat={action:'state',playing:true,eventId:soloReplay.eventId,show
 assert.deepEqual(await (await POST(request(soloHeartbeat))).json(),{ok:true,matched:false,announcement:null});
 await statement('DELETE FROM midibard_aliases WHERE file_key=?').bind(fileKey(soloFile)).run();
 saved=await (await manage.GET()).json();assert(!saved.matches.some(e=>e.fileKey===fileKey(soloFile)),'history recovery respects ignored filenames');
-assert.equal((await (await POST(request({...solo,file:'Fixture Solo Artist - Solo Version 6.mid',eventId:crypto.randomUUID(),startedAt:Date.now()}))).json()).matched,false);
-assert((await (await manage.GET()).json()).unmatched.some(e=>e.file==='Fixture Solo Artist - Solo Version 6.mid'),'ignoring one arrangement leaves other files available');
+assert.equal((await (await POST(request({...solo,file:'Christina Aguilera - Hurt 6.mid',eventId:crypto.randomUUID(),startedAt:Date.now()}))).json()).matched,false);
+assert((await (await manage.GET()).json()).unmatched.some(e=>e.file==='Christina Aguilera - Hurt 6.mid'),'ignoring one arrangement leaves other files available');
 
 // New shows keep ignores, and restoring leaves a choice for the owner.
 await statement("UPDATE show_state SET show_id='solo-next-show' WHERE id='current'").run();
