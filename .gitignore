@@ -56,3 +56,5 @@ __pycache__/
 
 bridge-tramatic/bin/
 bridge-tramatic/obj/
+
+**/__pycache__/

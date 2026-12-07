@@ -17,8 +17,8 @@ const connection={url:'https://songbook-test.trycloudflare.com',token:'private-a
 const first=songs[0],second=songs.find(s=>s.title!==first.title);
 const remoteSong=(song,id,ms)=>({songId:id,fileName:song.title+' - '+song.artist+'.mid',name:song.title,artist:song.artist,durationMs:ms,isValid:true});
 let remotePlaylist={id:1,name:'Band',songs:[remoteSong(first,10,180001),remoteSong(second,11,240000)]};
-let status={latestEventSequence:1,playback:{state:'ready',nowPlaying:{playbackId:crypto.randomUUID(),fileName:remotePlaylist.songs[0].fileName,positionMs:0,durationMs:180001,songName:first.title,artist:first.artist}},controls:{canLoad:true,canPlay:true,canPause:false,canStop:true,canPrevious:false,canNext:true,canStartEnsemble:true}};
-let calls=[];let failure=0;
+let status={latestEventSequence:1,playback:{state:'ready',playMode:'single',nowPlaying:{playbackId:crypto.randomUUID(),fileName:remotePlaylist.songs[0].fileName,positionMs:0,durationMs:180001,songName:first.title,artist:first.artist}},controls:{canLoad:true,canPlay:true,canPause:false,canStop:true,canPrevious:false,canNext:true,canStartEnsemble:true,canSeek:true},ensemble:{inParty:true,isPartyLeader:true,running:false,monitoringEnabled:true,syncClientsEnabled:true},player:{loaded:true,classJobId:23,classJobAbbreviation:'BRD',canPerform:true},currentPlaylist:{id:1,name:'Band',isTemporary:false}};
+let calls=[];let failure=0;let loadStarted='ensemble';
 let remoteRequests={settings:{performanceLocation:'Diabolos · Limsa Lominsa (9.5, 11.0)',enabled:false,autoPlayRequests:false},queue:[{requestedBy:'Private requester',clientAddress:'private address'}]};
 const nativeFetch=globalThis.fetch;
 globalThis.fetch=async(url,options)=>{
@@ -27,6 +27,7 @@ globalThis.fetch=async(url,options)=>{
  assert(!String(url).includes(connection.token));assert.equal(options.redirect,'manual');
  if(failure)return Response.json({message:'do not expose '+connection.token},{status:failure});
  const path=new URL(url).pathname;
+ if(path==='/api/v1/playback/load-song')return Response.json({playbackId:status.playback.nowPlaying.playbackId,fileName:status.playback.nowPlaying.fileName,durationMs:180001,started:loadStarted});
  if(path==='/api/v1/status')return Response.json(status);
  if(path==='/api/v1/playlist')return Response.json(remotePlaylist);
  if(path==='/api/v1/playlists')return Response.json({playlists:[{id:1,name:'Band',songCount:2,isCurrent:true}]});
@@ -154,7 +155,7 @@ assert.equal((await collect()).announcement,null,'an old companion event cannot 
 localEvent={...localEvent,eventId:crypto.randomUUID()};assert.equal((await collect()).announcement,`By Request by Later Listener ♪ ${first.title} — ${first.artist} ♪`,'a replay uses requests waiting for that new performance');
 const currentId=status.playback.nowPlaying.playbackId;
 assert.equal((await POST(request({action:'pause',playbackId:currentId}))).status,200);assert.equal(calls.at(-1).url,connection.url+'/api/v1/playback/pause');assert.deepEqual(JSON.parse(calls.at(-1).body),{playbackId:currentId});
-assert.equal((await POST(request({action:'load-song',playlistId:1,songId:10}))).status,200);assert.equal(calls.at(-1).url,connection.url+'/api/v1/playback/load-song');assert.deepEqual(JSON.parse(calls.at(-1).body),{playlistId:1,songId:10,play:true},'an explicit owner action may start the chosen song');
+const loaded=await POST(request({action:'load-song',playlistId:1,songId:10}));assert.equal(loaded.status,200);assert.equal((await loaded.json()).started,'ensemble','Alpha can start an ensemble ready check from an explicit owner action');assert.equal(calls.at(-1).url,connection.url+'/api/v1/playback/load-song');assert.deepEqual(JSON.parse(calls.at(-1).body),{playlistId:1,songId:10,play:true},'an explicit owner action may start the chosen song');
 assert.equal((await legacy.POST(companionRequest({}))).status,400,'delivery still requires a valid companion event');
 await POST(request({action:'connect'}));assert.equal((await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n,2,'reconnection during music takes a baseline');
 // Anonymous requests retain By Request, and ordinary songs have no prefix.

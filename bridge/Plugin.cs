@@ -53,7 +53,7 @@ public sealed class Plugin : IDalamudPlugin {
  void Baseline(){try{var snapshot=Playback();tracker.Baseline(snapshot?.Playing==true?snapshot.Playback:null);}catch{playbackSource="Playback interface could not be read.";tracker.Baseline(null);}}
  void Command(string command,string args){
   args=args.Trim();
-  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.4] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
+  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.5] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
   if(args=="announcements on"||args=="announcements off"){announcements=args.EndsWith(" on");Save();chat.Print("["+DisplayName+"] Say announcements "+(announcements?"on.":"off."));return;}
   if(args=="disconnect"){token="";File.Delete(configPath);Baseline();status="Disconnected.";chat.Print("["+DisplayName+"] "+status);return;}
 #if TRAMATIC_COMPANION

@@ -16,8 +16,8 @@ globalThis.UI_TEST_HOOKS=hooks;
 globalThis.sessionStorage={getItem:()=>JSON.stringify({url:'https://ui-test.trycloudflare.com',token:'fixture-token'}),setItem(){},removeItem(){}};
 globalThis.setInterval=callback=>{timer=callback;return 1;};globalThis.clearInterval=()=>{timer=null;};
 const calls=[];
-let pendingStatus=null,failImport=false,failPlaylist=false;
-const status={latestEventSequence:1,playback:{state:'idle',nowPlaying:null},controls:{}};
+let pendingStatus=null,failImport=false,failPlaylist=false,loadStarted='ensemble';
+const status={latestEventSequence:1,playback:{state:'idle',nowPlaying:null},controls:{canLoad:true}};
 const playlist={id:1,name:'octets',songs:[{songId:1,name:'Example',artist:'Artist',fileName:'example.mid',durationMs:180000,isValid:true}]};
 globalThis.fetch=async(_url,options)=>{
  if(!options)return Response.json({active:false});
@@ -27,6 +27,7 @@ globalThis.fetch=async(_url,options)=>{
  if(action==='playlists')return Response.json({playlists:[{id:1,name:'octets',songCount:221}]});
  if(action==='playlist')return failPlaylist?Response.json({error:'Playlist could not be read.'},{status:502}):Response.json(playlist);
  if(action==='import-lengths')return failImport?Response.json({error:'Song length import failed.'},{status:502}):Response.json({matched:1,issues:[]});
+ if(action==='load-song')return Response.json({playbackId:crypto.randomUUID(),fileName:'example.mid',durationMs:180000,started:loadStarted});
  throw Error('Unexpected request '+action);
 };
 try{
@@ -64,7 +65,15 @@ try{
  assert.equal(button('Load song lengths').props.disabled,false,'selected playlist survives changing sections');
  settingsVisible=false;render();assert.equal(calls.filter(action=>action==='connect').length,connects,'changing sections never reconnects or starts music');
  assert(!calls.some(action=>['play','load-song','ready-check'].includes(action)),'connection, polling, selection and imports cannot start music');
- console.log('Passed: playlist selection waits for polling, action errors survive healthy polls, failed playlist/import can be retried, import success stays visible, no playback commands.');
+ settingsVisible=true;render();
+ const songSelect=nodes(tree).filter(node=>node.type==='select')[1];songSelect.props.onChange({target:{value:'1'}});render();
+ button('Play selected song').props.onClick();await settle();
+ assert(text().includes('Ensemble ready check started; waiting for the band.'),'Alpha ensemble loading must not claim music is already playing');
+ loadStarted='solo';button('Play selected song').props.onClick();await settle();
+ assert(text().includes('Selected song started.'));
+ loadStarted=null;button('Play selected song').props.onClick();await settle();
+ assert(text().includes('Use Play / resume when ready.'));
+ console.log('Passed: playlist selection waits for polling, retries retain errors, imports survive navigation, automatic work never starts music, and explicit play distinguishes Alpha ensemble/solo/loaded responses.');
 }finally{
  for(const slot of slots)slot?.cleanup?.();
  Object.assign(globalThis,saved);delete globalThis.UI_TEST_HOOKS;delete globalThis.sessionStorage;rmSync(dir,{recursive:true,force:true});

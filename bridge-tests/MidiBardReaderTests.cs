@@ -4,7 +4,7 @@ internal static class MidiBardReaderTests {
  internal static void Run() {
   var first = new MidiBard.TestPlayback { Seconds = 12, Running = true };
   var plugin = new MidiBard.Plugin { CurrentBardPlayback = first };
-  var commands = new MidiBard.PluginCommandManager(plugin);
+  var commands = new MidiBard.LegacyAlphaCommandManager(plugin);
   Action<string,string> handler = commands.OnMainCommand;
   var snapshot = MidiBardReader.Read(handler)!;
   Require(ReferenceEquals(snapshot.Playback, first) && snapshot.Playing && snapshot.Seconds == 12,
@@ -40,12 +40,42 @@ internal static class MidiBardReaderTests {
   Require(ReferenceEquals(snapshot.Playback, first) && snapshot.Playing && snapshot.Seconds == 9,
    "Standard MidiBard static playback must stay compatible.");
   Require(MidiBardReader.Read(null) == null, "Disabled/unloaded MidiBard must not reuse old loaded assemblies.");
-  var replacement = new MidiBard.PluginCommandManager(new MidiBard.Plugin { CurrentBardPlayback = next });
+  var replacement = new MidiBard.LegacyAlphaCommandManager(new MidiBard.Plugin { CurrentBardPlayback = next });
   Require(ReferenceEquals(MidiBardReader.Read((Action<string,string>)replacement.OnMainCommand)?.Playback, next),
    "Reloading Alpha must use the new registered instance.");
   try { MidiBardReader.Read((Action<string,string>)Unrelated); throw new Exception("Unsupported command owner was accepted."); }
   catch (MissingMemberException) { }
+  SessionLayout();
   Console.WriteLine("Passed: Alpha instance discovery, filename/position, start/pause/resume/next song, idle state, standard compatibility, disabled copies and plugin reload.");
+ }
+ static void SessionLayout() {
+  var first = new MidiBard.TestPlayback { Running = true, Seconds = 12 };
+  var session = new MidiBard.Control.MidiControl.PlaybackSession { Current = first };
+  var root = new MidiBard.PluginCommandManager(session);
+  Action<string,string> handler = root.OnMainCommand;
+  var snapshot = MidiBardReader.Read(handler)!;
+  Require(ReferenceEquals(snapshot.Playback, first) && snapshot.Playing && snapshot.Seconds == 12,
+   "Alpha 1.15.0.176 must follow the registered command group to PlaybackSession.Current.");
+  var tracker = new PlaybackTracker();
+  var start = tracker.Observe(snapshot.Playback, snapshot.Playing, snapshot.Seconds, 0)!;
+  first.Running = false;
+  snapshot = MidiBardReader.Read(handler)!;
+  Require(tracker.Observe(snapshot.Playback, snapshot.Playing, snapshot.Seconds, 2000)?.Playing == false, "Session pause must clear Playing now.");
+  first.Running = true;
+  snapshot = MidiBardReader.Read(handler)!;
+  Require(tracker.Observe(snapshot.Playback, snapshot.Playing, snapshot.Seconds, 4000)?.EventId == start.EventId, "Session resume must not repeat /say.");
+  session.Current = new MidiBard.TestPlayback { Running = true };
+  snapshot = MidiBardReader.Read(handler)!;
+  Require(!ReferenceEquals(snapshot.Playback, first) && tracker.Observe(snapshot.Playback, snapshot.Playing, snapshot.Seconds, 6000)?.Action == "start", "Session song changes must create a fresh announcement.");
+  session.Current = new MidiBard.TestPlayback { IsLoaded = false };
+  Require(MidiBardReader.Read(handler) is { Playback: null, Playing: false }, "An empty session must stay idle even with a stale standard class loaded.");
+  var reloaded = new MidiBard.PluginCommandManager(new MidiBard.Control.MidiControl.PlaybackSession { Current = first });
+  Require(ReferenceEquals(MidiBardReader.Read((Action<string,string>)reloaded.OnMainCommand)?.Playback, first), "Alpha reload must follow the replacement command registry.");
+  root.Subcommands.Commands.Clear();
+  try { MidiBardReader.Read(handler); throw new Exception("Missing session silently used stale legacy playback."); }
+  catch (MissingMemberException) { }
+  Require(MidiBard.PlaybackCommands.Invocations == 0, "Discovery must never execute a playback command.");
+  Console.WriteLine("Passed: Alpha 1.15.0.176 session discovery, start/pause/resume/next, unloaded playback, reload, fail-closed discovery and no command execution.");
  }
  static void Unrelated(string command, string args) { }
  static void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
@@ -53,11 +83,12 @@ internal static class MidiBardReaderTests {
 
 namespace MidiBard {
  internal sealed class Plugin { internal TestPlayback? CurrentBardPlayback { get; set; } }
- internal sealed class PluginCommandManager(Plugin plugin) {
+ internal sealed class LegacyAlphaCommandManager(Plugin plugin) {
   private Plugin Plugin { get; } = plugin;
   internal void OnMainCommand(string command, string args) { }
  }
  internal sealed class TestPlayback {
+  public bool IsLoaded { get; set; } = true;
   internal string FilePath => "C:\\Music\\Alpha song.mid";
   public bool IsRunning => Running;
   internal bool Running { get; set; }
@@ -70,4 +101,21 @@ namespace MidiBard {
   internal static TimeSpan? CurrentPlaybackTime => TimeSpan.FromSeconds(9);
  }
  internal static class LegacyCommands { internal static void OnCommand(string command, string args) { } }
+ internal sealed class PluginCommandManager {
+  public TestRegistry Subcommands { get; } = new();
+  internal PluginCommandManager(Control.MidiControl.PlaybackSession session) {
+   Subcommands.Commands.Add(new TestSubcommand(new PlaybackCommands(session).Observe));
+  }
+  internal void OnMainCommand(string command, string args) { throw new Exception("Root must not run."); }
+ }
+ internal sealed class TestRegistry { public List<TestSubcommand> Commands { get; } = new(); }
+ internal sealed record TestSubcommand(Action<object> Handler);
+ internal sealed class PlaybackCommands(Control.MidiControl.PlaybackSession session) {
+  private readonly Control.MidiControl.PlaybackSession _session = session;
+  internal static int Invocations;
+  internal void Observe(object context) { Invocations++; _ = _session.Current; }
+ }
+}
+namespace MidiBard.Control.MidiControl {
+ internal sealed class PlaybackSession { public global::MidiBard.TestPlayback? Current { get; set; } }
 }

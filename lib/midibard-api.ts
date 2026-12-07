@@ -7,6 +7,9 @@ export const apiConnectionSchema=z.object({
  token:z.string().trim().min(1).max(1024).refine(value=>!/[\r\n\0]/.test(value),'Invalid API token.'),
 });
 export type ApiConnection=z.infer<typeof apiConnectionSchema>;
+// Remote Control contract checked against ZuneBardAlpha 1.15.0.176.
+export const apiLoadPlaybackSchema=z.object({playbackId:z.string().uuid(),fileName:z.string().min(1).max(500),durationMs:z.number().finite().nonnegative(),started:z.enum(['solo','ensemble']).nullish()});
+export type ApiLoadedPlayback=z.infer<typeof apiLoadPlaybackSchema>;
 export const nowPlayingSchema=z.object({playbackId:z.string().uuid(),fileName:z.string().min(1).max(500),positionMs:z.number().nonnegative(),durationMs:z.number().nonnegative(),songName:z.string().nullable().optional(),artist:z.string().nullable().optional()});
 export const apiStatusSchema=z.object({latestEventSequence:z.number().int().nonnegative(),playback:z.object({state:z.enum(['idle','ready','playing','paused','completed']),nowPlaying:nowPlayingSchema.nullable()}),controls:z.object({canLoad:z.boolean(),canPlay:z.boolean(),canPause:z.boolean(),canStop:z.boolean(),canPrevious:z.boolean(),canNext:z.boolean(),canStartEnsemble:z.boolean()})});
 export type ApiStatus=z.infer<typeof apiStatusSchema>;

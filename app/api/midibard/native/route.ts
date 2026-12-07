@@ -1,7 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {z} from 'zod';
 import {isOwner,sameOrigin,privateHeaders as headers} from '../../../../lib/owner';
-import {apiConnectionSchema,apiStatusSchema,readApiPlaylist,apiPlaylistsSchema,apiLocationSchema,callMidiBard,MidiBardApiError,apiPlaybackTransition,type ApiPlaybackMemory,type ApiStatus} from '../../../../lib/midibard-api';
+import {apiConnectionSchema,apiStatusSchema,apiLoadPlaybackSchema,readApiPlaylist,apiPlaylistsSchema,apiLocationSchema,callMidiBard,MidiBardApiError,apiPlaybackTransition,type ApiPlaybackMemory,type ApiStatus} from '../../../../lib/midibard-api';
 import {planApiLengths} from '../../../../lib/midibard-api-lengths';
 import {catalog} from '../../../../lib/catalog';
 import {syncTables} from '../../../../lib/midibard';
@@ -84,7 +84,7 @@ export async function POST(request:Request){
   }
   if(action==='load-song'){
    if(!playlistId||!songId)throw new MidiBardApiError('Choose a playlist song first.',400);
-   return Response.json(await callMidiBard(connection,'/api/v1/playback/load-song',{playlistId,songId,play:true}),{headers});
+   return Response.json(apiLoadPlaybackSchema.parse(await callMidiBard(connection,'/api/v1/playback/load-song',{playlistId,songId,play:true})),{headers});
   }
   if(!playbackId)throw new MidiBardApiError('Load a song in MidiBard first.',400);
   await callMidiBard(connection,action==='ready-check'?'/api/v1/ensemble/ready-check':'/api/v1/playback/'+action,{playbackId});

@@ -41,7 +41,7 @@ def prepare_release(repository):
     feed = f'https://raw.githubusercontent.com/{repository}/main/pluginmaster.json'
     notes = f'''Siren's call Song Request Book {version}: MidiBard 2 Alpha playback compatibility.
 
-Adds support for Zune's MidiBard 2 Alpha instance playback layout (ZuneBardAlpha 1.15.0.171), while preserving standard MidiBard 2 support. Detects the active command owner on each poll so disabled or reloaded copies cannot mask playback. The status command now shows the detected playback source and version. Existing pairing keys and filename matches remain valid.
+Supports MidiBard2 Alpha 1.15.0.176 (tag v1.15.0.176-alpha, source commit 2601730974804fb1e643a88d3b59fcdb8ee95e1d). Alpha now owns playback in PlaybackSession.Current, reached through the active root command's registered playback command group. Discovery never executes a playback command or scans inactive plugin assemblies. Earlier Alpha instance playback and standard MidiBard 2 remain supported. Existing pairing keys, matches and announcement preferences remain valid. The songbook also handles the Alpha API's solo/ensemble load result and explains when a band ready check is pending. Listener requests stay queued for the owner; connecting, importing lengths and polling do not start music.
 
 Add this URL in /xlsettings > Experimental > Custom Plugin Repositories:
 {feed}
@@ -52,7 +52,7 @@ Then open /xlplugins and install ONE companion on the lead bard:
 
 Existing installations keep their saved pairing key and settings. Enable your chosen MidiBard plugin, update one songbook companion on the lead bard, then start a new song. Check /tramaticsync status (or /songbooksync status) for the detected playback source. No new connection key is needed for this update.
 
-Built against Dalamud API 15 with .NET 10. Tests cover Alpha instance discovery, standard static playback, file matching, song starts and changes, pause/resume, plugin reloads, announcement identity and installer packaging. The Alpha package's playback members were inspected against ZuneBardAlpha 1.15.0.171. Live FFXIV playback and chat delivery still require an in-game check.
+Built against Dalamud API 15 with .NET 10. Tests cover the current Alpha session layout and earlier Alpha instance layout, unloaded playback, standard static playback, filenames and position, starts and song changes, pause/resume, plugin reloads, announcement identity and installer packaging. The website API tests cover the current wire contract, manual playback, ensemble results, song lengths, request isolation and duplicate announcement protection. Live FFXIV playback and chat delivery still require an in-game check.
 
 Packages contain only the compiled companion, its matching manifest and AGPL-3.0 license; no songs, private artwork, connection keys, MidiBard DLLs or game libraries.
 '''
