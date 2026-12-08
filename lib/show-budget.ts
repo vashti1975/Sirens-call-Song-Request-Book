@@ -10,10 +10,10 @@ export const budgetRevisionCondition="COALESCE((SELECT revision FROM request_bud
 export async function currentBudgetRevision(){return (await env.DB!.prepare("SELECT revision FROM request_budget_revision WHERE id='current'").first<{revision:number}>())?.revision??0;}
 export async function hourLimitEnabled(){return (await env.DB!.prepare("SELECT show_id AS value FROM show_state WHERE id='hour-limit'").first<{value:string}>())?.value==='on';}
 export async function setHourLimit(enabled:boolean){await env.DB!.prepare("INSERT INTO show_state(id,show_id) VALUES ('hour-limit',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(enabled?'on':'off').run();}
-export async function showBudget(songs:Song[],selectedShowId?:string):Promise<ShowBudget>{
+export async function showBudget(songs:Song[],selectedShowId?:string,historySongs?:Song[]):Promise<ShowBudget>{
  const showId=selectedShowId??await currentShow();
  const available=new Set(songs.map(s=>s.id));
- const byId=new Map((await catalog({includeRemoved:true})).map(s=>[s.id,s]));
+ const byId=new Map((historySongs??await catalog({includeRemoved:true})).map(s=>[s.id,s]));
  const {results:ignored}=await env.DB!.prepare('SELECT file_key AS fileKey FROM midibard_ignored_files').all<{fileKey:string}>();
  const ignoredKeys=new Set(ignored.map(r=>r.fileKey));
  const {results:midi}=await env.DB!.prepare('SELECT song_id AS songId,file_name AS file,created_at AS createdAt FROM midibard_events WHERE show_id=?').bind(showId).all<{songId:string|null;file:string;createdAt:number}>();

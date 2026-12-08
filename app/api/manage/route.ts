@@ -1,3 +1,4 @@
+import {catalogRevision} from "../../../lib/catalog-revision";
 import { z } from "zod";
 import { env } from "cloudflare:workers";
 import { catalog } from "../../../lib/catalog";
@@ -12,7 +13,7 @@ import { noteAwardStatement } from "../../../lib/listener";
 import { musicSections, holidaySettings, setHolidayEnabled } from "../../../lib/holidays";
 import {readConnectionState} from '../../../lib/connection-state';
 export const dynamic = "force-dynamic";
-export async function GET() {
+export async function GET(request?:Request) {
  if (!await isOwner()) return Response.json({error:"Owner access required"},{status:403,headers:privateHeaders});
  const {results} = await env.DB!.prepare("SELECT song_id AS songId, COUNT(*) AS total, MAX(created_at) AS lastRequested FROM listener_requests WHERE "+requestTotalsCondition+" GROUP BY song_id").bind(await requestHistoryStart()).all();
  const songs=await catalog(),historySongs=await catalog({includeRemoved:true});
@@ -22,7 +23,8 @@ export async function GET() {
  const counts=songs.map(s=>({songId:s.id,total:grouped.get(key(s))||0}));
  const {results:pending} = await env.DB!.prepare("SELECT id, song_id AS songId, created_at AS createdAt, requester_name AS requesterName FROM listener_requests WHERE played_at IS NULL AND show_id=? ORDER BY created_at ASC, id ASC").bind(await currentShow()).all<{id:string;songId:string;createdAt:number;requesterName:string|null}>();
  const queue=pending.filter(r=>songs.some(s=>s.id===r.songId)).map(r=>({...r,song:songs.find(s=>s.id===r.songId)}));
- return Response.json({connectionStatus:await readConnectionState(),holidays:await holidaySettings(),songs,counts,totalRequests,queue,statuses:await showStatuses(songs),requestsOpen:await areRequestsOpen(),includeRequesterNames:await includeRequesterNamesInSay(),showBudget:await showBudget(songs)},{headers:privateHeaders});
+ const revision=await catalogRevision(songs),unchanged=request&&new URL(request.url).searchParams.get('mode')==='live'&&new URL(request.url).searchParams.get('revision')===revision;
+ return Response.json({catalogRevision:revision,connectionStatus:await readConnectionState(),holidays:await holidaySettings(),...(!unchanged?{songs}:{}),counts,totalRequests,queue,statuses:await showStatuses(songs),requestsOpen:await areRequestsOpen(),includeRequesterNames:await includeRequesterNamesInSay(),showBudget:await showBudget(songs,undefined,historySongs)},{headers:privateHeaders});
 }
 
 export async function DELETE(request: Request) {

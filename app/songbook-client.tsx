@@ -1,4 +1,6 @@
 "use client";
+import {startPolling,fetchWithTimeout} from "../lib/adaptive-poll";
+import BackupControls from "./backup-controls";
 import Modal from "./modal";
 import OwnerConnectionStatus from "./owner-connection-status";
 import type {ConnectionStatus} from "../lib/connection-status";
@@ -61,6 +63,7 @@ export default function Home() {
   const totalsResetOperation=useRef("");
   const [queueBusy,setQueueBusy]=useState(false);
   const mutationBusy=useRef(false);
+  const ownerCatalogRevision=useRef('');
   const catalogRefresh=useRef(createRequestRefresh()).current;
   const [confirmPlayed,setConfirmPlayed]=useState<{entry:QueueRequest}|{song:Song}|null>(null);
   const [queueError,setQueueError]=useState("");
@@ -76,24 +79,23 @@ export default function Home() {
   const [message, setMessage] = useState("");
   async function refreshCatalog() {
     if (mutationBusy.current) return;
+    let ok=true;
     await catalogRefresh.run(async signal => {
-      const response=await fetch("/api/manage",{cache:"no-store",signal});
+      const response=await fetchWithTimeout("/api/manage?mode=live&revision="+ownerCatalogRevision.current,{cache:"no-store",signal});
       if(!response.ok) throw new Error("Could not load your songs and requests.");
-      return await response.json() as {connectionStatus:ConnectionStatus;holidays:HolidaySettings;songs:Song[];counts:{songId:string;total:number}[];totalRequests:number;queue:QueueRequest[];statuses:Record<string,{requested:boolean;played:boolean}>;requestsOpen:boolean;includeRequesterNames:boolean;showBudget:ShowBudget};
+      return await response.json() as {catalogRevision:string;connectionStatus:ConnectionStatus;holidays:HolidaySettings;songs?:Song[];counts:{songId:string;total:number}[];totalRequests:number;queue:QueueRequest[];statuses:Record<string,{requested:boolean;played:boolean}>;requestsOpen:boolean;includeRequesterNames:boolean;showBudget:ShowBudget};
     }, data => {
+      ownerCatalogRevision.current=data.catalogRevision;
       setConnectionStatus(data.connectionStatus);setConnectionStale(false);
       requestAlert.observe(data.queue.map(entry => entry.id));
       setHolidayState(data.holidays);setShowBudget(data.showBudget);
-      setIncludeRequesterNames(data.includeRequesterNames);setRequestsOpen(data.requestsOpen);setStatuses(data.statuses);setQueue(data.queue);setQueueLoaded(true);setQueueUpdated(new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));setQueueError("");setSongs(data.songs);setTotalRequests(data.totalRequests);setRequestCounts(Object.fromEntries(data.counts.map(r=>[r.songId,r.total])));
-    }, error => {setConnectionStale(true);setQueueError(error instanceof Error?error.message:"Unable to load requests.");});
+      setIncludeRequesterNames(data.includeRequesterNames);setRequestsOpen(data.requestsOpen);setStatuses(data.statuses);setQueue(data.queue);setQueueLoaded(true);setQueueUpdated(new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"}));setQueueError("");if(data.songs)setSongs(data.songs);setTotalRequests(data.totalRequests);setRequestCounts(Object.fromEntries(data.counts.map(r=>[r.songId,r.total])));
+    }, error => {ok=false;setConnectionStale(true);setQueueError(error instanceof Error?error.message:"Unable to load requests.");});
+    return ok;
   }
   useEffect(()=>{
-    void refreshCatalog();
-    const resume=()=>{if(document.visibilityState!=="hidden")void refreshCatalog();};
-    const timer=setInterval(()=>void refreshCatalog(),5000);
-    window.addEventListener("focus",resume);
-    document.addEventListener("visibilitychange",resume);
-    return ()=>{clearInterval(timer);window.removeEventListener("focus",resume);document.removeEventListener("visibilitychange",resume);catalogRefresh.invalidate();};
+    const stop=startPolling(refreshCatalog,{background:true});
+    return ()=>{stop();catalogRefresh.invalidate();};
   },[]);
   function beginQueueChange() {
     if(mutationBusy.current)return false;
@@ -283,7 +285,7 @@ export default function Home() {
           <OwnerAppearance/>
           <section className="owner-settings-card"><div className="owner-card-heading"><h2>Show settings</h2><p>Show controls and song lengths are above your request list.</p></div>
           </section>
-          <details className="owner-maintenance"><summary>Maintenance <span>Request totals &amp; housekeeping</span></summary><div><p>Reset lifetime request counts for every song. You’ll review a confirmation before anything changes.</p><button type="button" className="edit-button" disabled={queueBusy||!queueLoaded} onClick={()=>{totalsResetOperation.current=crypto.randomUUID();setTotalsResetError("");setConfirmTotalsReset(true);}}>Reset request totals</button><p className="owner-muted">Your private lifetime request total: <strong>{totalRequests}</strong></p></div></details>
+          <BackupControls/><details className="owner-maintenance"><summary>Maintenance <span>Request totals &amp; housekeeping</span></summary><div><p>Reset lifetime request counts for every song. You’ll review a confirmation before anything changes.</p><button type="button" className="edit-button" disabled={queueBusy||!queueLoaded} onClick={()=>{totalsResetOperation.current=crypto.randomUUID();setTotalsResetError("");setConfirmTotalsReset(true);}}>Reset request totals</button><p className="owner-muted">Your private lifetime request total: <strong>{totalRequests}</strong></p></div></details>
         </section>
         <section id="owner-panel-comments" className="owner-panel" aria-label="Listener comments" hidden={ownerView!=="comments"}><OwnerFeedback onCountChange={setFeedbackCount}/></section>
         <section id="owner-panel-songs" className="owner-panel" aria-label="Song library" hidden={ownerView!=="songs"}>

@@ -1,5 +1,6 @@
 import {fixtureSongsSource,songFixtures} from "./fixtures/catalog.mjs";
 import vm from 'node:vm';
+import {AsyncLocalStorage} from 'node:async_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,9 +12,9 @@ for(const migration of fs.readdirSync('drizzle').filter(name=>name.endsWith('.sq
 let beforeRequestInsert;
 const DB={async batch(items){sql.exec("BEGIN");try{const results=[];for(const item of items)results.push(await item.run());sql.exec("COMMIT");return results;}catch(error){sql.exec("ROLLBACK");throw error;}},prepare(query){let args=[];return {bind(...a){args=a;return this;},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)||null},async run(){if(beforeRequestInsert&&query.startsWith("INSERT OR IGNORE INTO listener_requests")){const action=beforeRequestInsert;beforeRequestInsert=undefined;action();}return sql.prepare(query).run(...args)}}}};
 let user=null;const env={DB,SONGBOOK_OWNER_EMAIL:'owner@example.test'};
-const ctx=vm.createContext({Response,Request,URL,crypto,console,Date,Map,Set});const modules=new Map();
+const ctx=vm.createContext({Response,Request,URL,crypto,console,Date,Map,Set,TextEncoder});const modules=new Map();
 function synthetic(name,values){const m=new vm.SyntheticModule(Object.keys(values),function(){for(const [k,v] of Object.entries(values))this.setExport(k,v)},{context:ctx,identifier:name});modules.set(name,m);return m;}
-synthetic('cloudflare:workers',{env});synthetic('zod',{z});synthetic('auth',{getChatGPTUser:async()=>user});
+synthetic('node:async_hooks',{AsyncLocalStorage});synthetic('cloudflare:workers',{env});synthetic('zod',{z});synthetic('auth',{getChatGPTUser:async()=>user});
 async function load(file){file=path.resolve(file);if(modules.has(file))return modules.get(file);const code=ts.transpileModule(fixtureSongsSource(fs.readFileSync(file,'utf8')),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;const m=new vm.SourceTextModule(code,{context:ctx,identifier:file});modules.set(file,m);return m;}
 async function linker(s,ref){if(modules.has(s))return modules.get(s);if(s.endsWith('chatgpt-auth'))return modules.get('auth');return load(path.resolve(path.dirname(ref.identifier),s+'.ts'));}
 async function evaluated(file){const m=await load(file);if(m.status==='unlinked')await m.link(linker);if(m.status!=='evaluated')await m.evaluate();return m;}

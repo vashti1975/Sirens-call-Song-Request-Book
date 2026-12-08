@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import { Copy, MapPin } from "lucide-react";
 import { locationPin, locationText, performanceLabel, type PlayingLocation } from "../lib/playing-location";
 
-export default function PlayingAt() {
+export default function PlayingAt({value,managed=false}:{value?:PlayingLocation|null;managed?:boolean}={}) {
   const [location, setLocation] = useState<PlayingLocation | null>(null);
   const [message, setMessage] = useState("");
+  useEffect(()=>{if(managed)setLocation(value??null);},[managed,value]);
   useEffect(() => {
+    if(managed)return;
     let active = true;
     let pending = false;
     async function refresh() {
@@ -26,7 +28,7 @@ export default function PlayingAt() {
     window.addEventListener("focus", resume);
     document.addEventListener("visibilitychange", resume);
     return () => { active = false; clearInterval(timer); window.removeEventListener("focus", resume); document.removeEventListener("visibilitychange", resume); };
-  }, []);
+  }, [managed]);
   useEffect(() => { setMessage(""); }, [location?.name, location?.world, location?.dataCenter, location?.address, location?.zone, location?.x, location?.y]);
   if (!location) return null;
   async function copyLocation() {

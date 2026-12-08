@@ -11,12 +11,13 @@ export const songKey=(song:Song)=>normalize(song.title.trim()+"|"+song.artist.tr
 export async function showStatuses(songs:Song[],selectedShowId?:string) {
  const showId=selectedShowId??await currentShow();
  const {results}=await env.DB!.prepare("SELECT song_id AS songId, MAX(CASE WHEN played_at IS NOT NULL THEN 1 ELSE 0 END) AS played FROM listener_requests WHERE show_id=? GROUP BY song_id").bind(showId).all<{songId:string;played:number}>();
+ const byId=new Map(songs.map(song=>[song.id,song]));
  const grouped=new Map<string,{requested:boolean;played:boolean}>();
- for(const row of results){const song=songs.find(s=>s.id===row.songId);if(song){const key=songKey(song);grouped.set(key,{requested:true,played:!!row.played||!!grouped.get(key)?.played});}}
+ for(const row of results){const song=byId.get(row.songId);if(song){const key=songKey(song);grouped.set(key,{requested:true,played:!!row.played||!!grouped.get(key)?.played});}}
  const {results:plays}=await env.DB!.prepare("SELECT song_id AS songId FROM show_plays WHERE show_id=?").bind(showId).all<{songId:string}>();
- for(const row of plays){const song=songs.find(s=>s.id===row.songId);if(song){const key=songKey(song);grouped.set(key,{requested:!!grouped.get(key)?.requested,played:true});}}
+ for(const row of plays){const song=byId.get(row.songId);if(song){const key=songKey(song);grouped.set(key,{requested:!!grouped.get(key)?.requested,played:true});}}
  const playback=await playbackState();
- const playingSong=livePlayback(playback,showId)?songs.find(s=>s.id===playback?.songId):undefined;
+ const playingSong=livePlayback(playback,showId)?byId.get(playback?.songId??''):undefined;
  return Object.fromEntries(songs.map(song=>[song.id,{...(grouped.get(songKey(song))||{requested:false,played:false}),playing:!!playingSong&&songKey(song)===songKey(playingSong)}]));
 }
 

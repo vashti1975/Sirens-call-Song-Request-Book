@@ -14,7 +14,8 @@
     "db:generate": "drizzle-kit generate",
     "db:local": "node scripts/local-database.mjs",
     "typecheck": "tsc --noEmit",
-    "test:core": "node scripts/test-core.mjs"
+    "test:core": "node scripts/test-core.mjs",
+    "test:performance": "node scripts/test-performance.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

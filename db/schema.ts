@@ -4,7 +4,7 @@ export const songEdits = sqliteTable("song_edits", {
 });
 export const requests = sqliteTable("listener_requests", {
  id: text("id").primaryKey(), songId: text("song_id").notNull(), visitor: text("visitor").notNull(), createdAt: integer("created_at").notNull(), playedAt: integer("played_at"), requesterName: text("requester_name"), showId: text("show_id").notNull().default("initial"), userId: text("user_id")
-}, t => [index("requests_song_idx").on(t.songId), index("requests_visitor_time_idx").on(t.visitor,t.createdAt), index("requests_user_time_idx").on(t.userId,t.createdAt)]);
+}, t => [index("requests_show_pending_time_idx").on(t.showId,t.playedAt,t.createdAt,t.id), index("requests_show_song_idx").on(t.showId,t.songId), index("requests_song_idx").on(t.songId), index("requests_visitor_time_idx").on(t.visitor,t.createdAt), index("requests_user_time_idx").on(t.userId,t.createdAt)]);
 
 export const listenerFeedback = sqliteTable("listener_feedback", {
  id: text("id").primaryKey(), visitor: text("visitor").notNull(), name: text("name"),
@@ -56,3 +56,10 @@ export const listenerStickerBooks=sqliteTable('listener_sticker_books',{
 export const midiCompanionHealth=sqliteTable('midibard_companion_health',{
  id:text('id').primaryKey(),lastSeen:integer('last_seen').notNull(),
 });
+
+export const midiApiHealth=sqliteTable('midibard_api_health',{id:text('id').primaryKey(),lastSeen:integer('last_seen').notNull()});
+export const midiApiPlayback=sqliteTable('midibard_api_playback',{id:text('id').primaryKey(),source:text('source').notNull(),remoteId:text('remote_id'),eventId:text('event_id'),state:text('state').notNull(),positionMs:integer('position_ms').notNull(),showId:text('show_id').notNull(),active:integer('active').notNull().default(0)});
+export const midiApiAnnouncements=sqliteTable('midibard_api_announcements',{apiEventId:text('api_event_id').primaryKey(),companionEventId:text('companion_event_id').notNull().unique(),showId:text('show_id').notNull(),createdAt:integer('created_at').notNull()});
+export const midiMatchResets=sqliteTable('midibard_match_resets',{fileKey:text('file_key').primaryKey()});
+
+export const midiDiagnostics=sqliteTable('midibard_connection_diagnostics',{id:text('id').primaryKey(),code:text('code').notNull(),occurredAt:integer('occurred_at').notNull()});

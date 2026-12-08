@@ -10,7 +10,7 @@ import {specialReward,rewardAvailable} from '../../../lib/special-rewards';
 import {stickerBookSchema} from '../../../lib/sticker-book';
 export const dynamic="force-dynamic";
 const placementsSchema=z.array(z.object({id:z.string().min(1).max(100),anchor:z.enum(stickerAnchors),x:z.number().finite().min(0).max(1),y:z.number().finite().min(0).max(1)})).max(1000);
-export async function GET(){return Response.json(await listenerData(),{headers:privateHeaders});}
+export async function GET(request?:Request){const summary=!!request&&new URL(request.url).searchParams.get('summary')==='1';return Response.json(await listenerData({includeBook:!request,includeHistory:!summary}),{headers:privateHeaders});}
 export async function POST(request:Request){
  if(!sameOrigin(request))return Response.json({error:"Invalid origin"},{status:403,headers:privateHeaders});
  const user=await getChatGPTUser();

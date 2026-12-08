@@ -12,7 +12,13 @@ This starter has an **empty catalog**, a simple slate-and-blue theme, and a gene
 - Independent Normal music, Halloween and Christmas switches, listener holiday availability notices and server-enforced request visibility.
 - Audible incoming-request alerts with a test button and volume control; keep the owner tab open and unmuted.
 - Seasonal reward windows and permanent collected ownership, with replaceable generic reward slots in this starter.
-- Existing appearance controls, empty catalog and generic artwork remain available. Companion **v1.3.5** already supports these web changes; no new plugin package is required.
+- Existing appearance controls, empty catalog and generic artwork remain available. Companion **v1.3.6** adds read-only idle heartbeats; earlier v1.3.5 remains compatible with the website.
+
+## Performance and recovery
+
+Unchanged song lists no longer download on each live update. Profiles refresh less often, book pages load on opening, inactive listener tabs slow down, and owner request alerts continue in the background. A device-local Performance mode reduces animation and effects. Daily private backups retain 14 daily and 5 manual copies, with owner-only downloads and a checksum-checked restore tool.
+
+See [performance changes and simulated load results](docs/PERFORMANCE.md) and [backup setup and recovery](docs/DAILY-BACKUPS.md). A clean self-hosted copy must configure private R2 storage and an authorized backup schedule before unattended backups can run.
 
 ## Included
 

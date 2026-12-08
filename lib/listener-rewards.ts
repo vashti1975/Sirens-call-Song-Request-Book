@@ -23,4 +23,5 @@ export type ListenerProfileData={
  availableSpecialRewards?:string[];
  collectionUnlocked?:boolean;
  stickerBook?:StickerBook;
+ historyIncluded?:boolean;
 };

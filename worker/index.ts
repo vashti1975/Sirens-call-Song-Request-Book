@@ -1,3 +1,4 @@
+import {withReadCache} from "../lib/read-cache";
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
@@ -23,7 +24,13 @@ const worker = {
         },
       };
     }
-    return runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
+    const start=Date.now();
+    const handle=()=>runWithConnectorBinding(binding,()=>handler.fetch(request,env,ctx));
+    const result=request.method==='GET'?withReadCache(handle):handle();
+    return Promise.resolve(result).then(response=>{
+      if(response.status>=500||Date.now()-start>1500)console.warn(JSON.stringify({event:'songbook-request',path:new URL(request.url).pathname,status:response.status,durationMs:Date.now()-start}));
+      return response;
+    });
   },
 };
 

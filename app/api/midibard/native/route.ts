@@ -1,3 +1,4 @@
+import {recordApiDiagnostic} from '../../../../lib/connection-diagnostics';
 import {env} from 'cloudflare:workers';
 import {z} from 'zod';
 import {isOwner,sameOrigin,privateHeaders as headers} from '../../../../lib/owner';
@@ -98,6 +99,7 @@ export async function POST(request:Request){
   await callMidiBard(connection,action==='ready-check'?'/api/v1/ensemble/ready-check':'/api/v1/playback/'+action,{playbackId});
   return Response.json({ok:true},{headers});
  }catch(error){
+  if(action==='connect'||action==='status')await recordApiDiagnostic(error instanceof MidiBardApiError?error:{}).catch(()=>{});
   const message=error instanceof MidiBardApiError?error.message:'MidiBard returned an unexpected response. Update MidiBard2 Alpha and try again.';
   return Response.json({error:message,...(error instanceof MidiBardApiError&&error.code?{code:error.code}:{})},{status:error instanceof MidiBardApiError?error.status:502,headers});
  }
