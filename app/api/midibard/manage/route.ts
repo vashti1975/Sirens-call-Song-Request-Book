@@ -69,6 +69,7 @@ export async function POST(request:Request){
   const requestedAt=Math.max(Date.now(),(previous?.requestedAt||0)+1);
   await env.DB!.batch([
    env.DB!.prepare("INSERT INTO midibard_connection_refresh (id,requested_at,confirmed_at) VALUES ('owner',?,NULL) ON CONFLICT(id) DO UPDATE SET requested_at=excluded.requested_at,confirmed_at=NULL").bind(requestedAt),
+   env.DB!.prepare("UPDATE midibard_api_playback SET active=0 WHERE id='owner'"),
    env.DB!.prepare("UPDATE midibard_playback SET playing=0,updated_at=0 WHERE id='owner'"),
   ]);
   return Response.json({ok:true},{headers});

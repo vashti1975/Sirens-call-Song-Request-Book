@@ -1,4 +1,4 @@
-export const setNames = ["Anime", "Disney", "Final Fantasy", "Game", "Movies", "Rock/Metal", "Pop/Soft Rock", "Country"] as const;
+export const setNames = ["Anime", "Disney", "Final Fantasy", "Game", "Movies", "Rock/Metal", "Pop/Soft Rock", "Country", "Halloween", "Christmas"] as const;
 export type SongSet = typeof setNames[number];
 export type Song = { id: string; title: string; artist: string; set: SongSet; note?: string; durationSeconds?: number|null };
 

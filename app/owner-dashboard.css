@@ -38,3 +38,18 @@
 .owner-tools .owner-navigation{position:static;margin-bottom:20px}
 .owner-dashboard .queue-heading h2{font-size:28px}
 @media(max-width:560px){.owner-dashboard #owner-workspace{padding-top:14px}.owner-dashboard #request-queue{min-height:320px}.owner-tools>summary{padding:14px}.owner-tools>summary>span{display:block;margin:4px 0 0;font-size:13px}.owner-tools-content{padding:0 12px 12px}.owner-tools .owner-navigation button{flex-direction:row;font-size:13px;min-height:46px}.owner-tools .owner-navigation button svg{display:none}.owner-dashboard .queue-heading h2{font-size:25px}}
+
+/* Keep frequently used show controls beside the live request list. */
+.owner-dashboard .queue-show-controls{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.owner-dashboard .queue-show-controls .edit-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 11px;font-size:14px;line-height:1.4}
+.owner-dashboard .queue-show-controls [aria-checked="true"]{border-color:#85c8c1;background:#254b50;color:#e7fffa}
+@media(max-width:560px){.owner-dashboard .queue-show-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.owner-dashboard .queue-show-controls .edit-button{min-height:44px;white-space:normal;text-align:center}}
+
+.owner-dashboard .request-queue>.song-timings{margin:0 0 16px}.owner-dashboard .request-queue>.song-timings>summary{font-size:14px;padding:8px 0;cursor:pointer}
+
+.holiday-controls{padding:1rem;margin-bottom:1rem;border:1px solid #74629a;border-radius:12px;background:#211b35}.holiday-controls p{font-size:1rem;line-height:1.5}.holiday-controls>div{display:flex;flex-wrap:wrap;gap:.75rem}.holiday-controls button{min-height:44px;font-size:1rem}.holiday-controls button[aria-checked="true"]{border-color:#55d9c1;color:#8ff0dc}
+.owner-connection-report{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 16px;border:1px solid #8295b866;border-radius:10px;background:#1a2437;margin:16px 0;color:#e9f1fc}
+.owner-connection-report strong{font-size:16px;color:#d6e7ff}.owner-connection-report p{font-size:14px;line-height:1.5;margin:4px 0;color:#bdcde2}.owner-connection-report small{font-size:14px;color:#b3c4da}
+.owner-connection-report.is-working{border-color:#6bc4b877}.owner-connection-report.is-working strong{color:#b9efdf}.owner-connection-report.is-reconnecting{border-color:#d5b87c88}.owner-connection-report.is-reconnecting strong{color:#f2d998}
+.owner-connection-report>button{flex-shrink:0;min-height:44px;font-size:14px}
+@media(max-width:700px){.owner-connection-report{align-items:stretch;flex-direction:column;gap:10px}.owner-connection-report>button{align-self:flex-start}}

@@ -253,3 +253,45 @@ await manage.namespace.PATCH(patch({id:laterNextId,undo:true}));
 await manage.namespace.PATCH(patch({action:'reset-show'}));
 assert.equal((await (await cat.namespace.GET()).json()).playingNextSongId,null,'new show starts without a next request');
 console.log('PASS: Playing Next uses oldest current-show pending requests, stable ties, ignores missing/played/old-show songs and live equivalent arrangements, advances after completion, restores on Undo, survives closure, clears on empty/reset, and excludes private request data.');
+
+// Seasonal catalogs and server-side request gating.
+await manage.namespace.PATCH(patch({action:'set-requests-open',open:true}));
+await manage.namespace.PATCH(patch({action:'set-hour-limit',enabled:false}));
+const seasonal={};
+for(const holiday of ['Halloween','Christmas']){
+ const added=await manage.namespace.POST(req('/api/manage',{title:holiday+' test song',artist:'Fixture Artist',set:holiday}));assert.equal(added.status,200);seasonal[holiday]=(await added.json()).id;
+ assert(!(await (await cat.namespace.GET()).json()).songs.some(s=>s.id===seasonal[holiday]));
+ assert((await (await manage.namespace.GET()).json()).songs.some(s=>s.id===seasonal[holiday]));
+ assert.equal((await request.namespace.POST(req('/api/request',{id:crypto.randomUUID(),songId:seasonal[holiday]}))).status,409);
+}
+user=null;assert.equal((await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Christmas',enabled:true}))).status,403);
+user={userId:'owner',email:'owner@example.test'};
+assert.equal((await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Christmas',enabled:true},'https://elsewhere.example'))).status,403);
+assert.equal((await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Christmas',enabled:'yes'}))).status,400);
+await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Christmas',enabled:true}));
+data=await (await cat.namespace.GET()).json();assert(data.songs.some(s=>s.id===seasonal.Christmas));assert(!data.songs.some(s=>s.id===seasonal.Halloween));
+const holidayRequestId=crypto.randomUUID();assert.equal((await request.namespace.POST(req('/api/request',{id:holidayRequestId,songId:seasonal.Christmas}))).status,200);
+await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Christmas',enabled:false}));
+assert((await (await manage.namespace.GET()).json()).queue.some(r=>r.id===holidayRequestId),'accepted queue retained');
+assert(!(await (await cat.namespace.GET()).json()).songs.some(s=>s.id===seasonal.Christmas));
+await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Halloween',enabled:true}));
+beforeRequestInsert=()=>sql.prepare("UPDATE show_state SET show_id='off' WHERE id='holiday-Halloween'").run();
+const racedId=crypto.randomUUID();assert.equal((await request.namespace.POST(req('/api/request',{id:racedId,songId:seasonal.Halloween}))).status,409);assert(!sql.prepare('SELECT id FROM listener_requests WHERE id=?').get(racedId));
+await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Christmas',enabled:true}));
+await manage.namespace.PATCH(patch({action:'reset-show'}));assert.equal((await (await manage.namespace.GET()).json()).holidays.Christmas,true,'show reset preserves holiday controls');
+assert.equal((await request.namespace.POST(req('/api/request',{id:crypto.randomUUID(),songId:seasonal.Christmas}))).status,200);
+console.log('PASS: holiday owner authorization, validation, independent switches, hidden catalogs, preserved queues, reset persistence and concurrent request gating.');
+
+// Normal music can be hidden independently while Christmas remains enabled.
+assert.equal((await (await manage.namespace.GET()).json()).holidays['Normal music'],true);
+await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Normal music',enabled:false}));
+data=await (await cat.namespace.GET()).json();assert(data.songs.length>0);assert(data.songs.every(s=>s.set==='Christmas'));
+assert.equal((await request.namespace.POST(req('/api/request',{id:crypto.randomUUID(),songId:original.id}))).status,409);
+assert((await (await manage.namespace.GET()).json()).songs.some(s=>s.id===original.id));
+await manage.namespace.PATCH(patch({action:'reset-show'}));assert.equal((await (await manage.namespace.GET()).json()).holidays['Normal music'],false);
+await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Normal music',enabled:true}));
+beforeRequestInsert=()=>sql.prepare("UPDATE show_state SET show_id='off' WHERE id='holiday-Normal music'").run();
+const normalRaceId=crypto.randomUUID();assert.equal((await request.namespace.POST(req('/api/request',{id:normalRaceId,songId:original.id}))).status,409);assert(!sql.prepare('SELECT id FROM listener_requests WHERE id=?').get(normalRaceId));
+await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Normal music',enabled:true}));
+assert.equal((await request.namespace.POST(req('/api/request',{id:crypto.randomUUID(),songId:original.id}))).status,200);
+console.log('PASS: normal music defaults on, independently hides and blocks requests, preserves owner catalog, survives reset, handles concurrent disable and reopens.');

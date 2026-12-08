@@ -7,6 +7,7 @@ import {catalog} from '../../../../lib/catalog';
 import {syncTables} from '../../../../lib/midibard';
 import {currentShow} from '../../../../lib/show';
 import {acceptPlaybackEvent} from '../../../../lib/midibard-event';
+import {renewApiConnection} from '../../../../lib/midibard-api-health';
 
 export const dynamic='force-dynamic';
 const schema=z.object({
@@ -15,8 +16,13 @@ const schema=z.object({
  playlistId:z.number().int().positive().optional(),songId:z.number().int().positive().optional(),playbackId:z.string().uuid().optional(),
 });
 async function memory(){return env.DB!.prepare("SELECT source,remote_id AS remoteId,event_id AS eventId,state,position_ms AS positionMs,show_id AS showId,active FROM midibard_api_playback WHERE id='owner'").first<ApiPlaybackMemory>();}
-async function saveMemory(value:ApiPlaybackMemory){
- await env.DB!.prepare("INSERT INTO midibard_api_playback (id,source,remote_id,event_id,state,position_ms,show_id,active) VALUES ('owner',?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source,remote_id=excluded.remote_id,event_id=excluded.event_id,state=excluded.state,position_ms=excluded.position_ms,show_id=excluded.show_id,active=excluded.active").bind(value.source,value.remoteId,value.eventId,value.state,value.positionMs,value.showId,value.active).run();
+async function saveMemory(value:ApiPlaybackMemory,activate=false){
+ // Only an explicit Connect can select API mode. An in-flight status poll
+ // must not undo a companion refresh or a handoff that just happened.
+ await env.DB!.prepare("INSERT INTO midibard_api_playback (id,source,remote_id,event_id,state,position_ms,show_id,active) VALUES ('owner',?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source,remote_id=excluded.remote_id,event_id=excluded.event_id,state=excluded.state,position_ms=excluded.position_ms,show_id=excluded.show_id,active=CASE WHEN ?=1 THEN excluded.active ELSE midibard_api_playback.active END").bind(value.source,value.remoteId,value.eventId,value.state,value.positionMs,value.showId,value.active,activate?1:0).run();
+}
+function requireApiConnection(value:ApiPlaybackMemory|null,source:string){
+ if(!value?.active||value.source!==source)throw new MidiBardApiError('API updates have returned to your paired companion. Your saved API details are kept; use Connect API if you want to switch back.',409,'API_INACTIVE');
 }
 export async function GET(){
  if(!await isOwner())return Response.json({error:'Owner access required'},{status:403,headers});
@@ -25,12 +31,12 @@ export async function GET(){
 }
 async function synchronize(status:ApiStatus,source:string,baseline=false){
  const showId=await currentShow(),previous=await memory(),current=status.playback.nowPlaying;
+ if(!baseline)requireApiConnection(previous,source);
  if(baseline||!previous||previous.showId!==showId){
-  await saveMemory({source,remoteId:current?.playbackId||null,eventId:null,state:status.playback.state,positionMs:current?.positionMs||0,showId,active:1});
+  await saveMemory({source,remoteId:current?.playbackId||null,eventId:null,state:status.playback.state,positionMs:current?.positionMs||0,showId,active:1},baseline);
   await env.DB!.prepare("UPDATE midibard_playback SET playing=0 WHERE id='owner'").run();
   return;
  }
- if(!previous.active||previous.source!==source)throw new MidiBardApiError('Connect this MidiBard API before starting live updates.',409);
  const change=apiPlaybackTransition(previous,status);
  let eventId=previous.eventId;
  if(change.newStart){
@@ -62,6 +68,7 @@ export async function POST(request:Request){
  if(!parsed.success)return Response.json({error:parsed.error.issues[0]?.message||'Invalid API request'},{status:400,headers});
  const {connection,action,playlistId,songId,playbackId}=parsed.data;
  try{
+  if(['status','play','pause','stop','previous','next','ready-check','load-song'].includes(action))requireApiConnection(await memory(),new URL(connection.url).origin);
   if(action==='location'){
    const data=apiLocationSchema.parse(await callMidiBard(connection,'/api/v1/requests'));
    return Response.json({location:data.settings.performanceLocation||null},{headers});
@@ -69,6 +76,7 @@ export async function POST(request:Request){
   if(action==='connect'||action==='status'){
    const status=apiStatusSchema.parse(await callMidiBard(connection,'/api/v1/status'));
    await synchronize(status,new URL(connection.url).origin,action==='connect');
+   await renewApiConnection();
    return Response.json(status,{headers});
   }
   if(action==='playlists')return Response.json(apiPlaylistsSchema.parse(await callMidiBard(connection,'/api/v1/playlists')),{headers});
@@ -91,6 +99,6 @@ export async function POST(request:Request){
   return Response.json({ok:true},{headers});
  }catch(error){
   const message=error instanceof MidiBardApiError?error.message:'MidiBard returned an unexpected response. Update MidiBard2 Alpha and try again.';
-  return Response.json({error:message},{status:error instanceof MidiBardApiError?error.status:502,headers});
+  return Response.json({error:message,...(error instanceof MidiBardApiError&&error.code?{code:error.code}:{})},{status:error instanceof MidiBardApiError?error.status:502,headers});
  }
 }

@@ -34,7 +34,7 @@ export const apiPlaylistsSchema=z.object({playlists:z.array(z.object({id:z.numbe
 export type ApiPlaylists=z.infer<typeof apiPlaylistsSchema>['playlists'];
 // Select only the saved location. Never return MidiBard's private queue/settings.
 export const apiLocationSchema=z.object({settings:z.object({performanceLocation:z.string().trim().max(120).refine(value=>!/[\u0000-\u001f\u007f]/.test(value)).nullish()})});
-export class MidiBardApiError extends Error{constructor(message:string,public status=502){super(message);}}
+export class MidiBardApiError extends Error{constructor(message:string,public status=502,public code?:string){super(message);}}
 
 // The hosted songbook uses MidiBard's own Cloudflare tunnel. Credentials are
 // sent only in Authorization, never in a URL, redirect, database or log.

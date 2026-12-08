@@ -5,23 +5,27 @@ import { sameOrigin,privateHeaders } from "../../../lib/owner";
 import { listenerData,listenerUserId } from "../../../lib/listener";
 import { listenerThemes } from "../../../lib/listener-rewards";
 import { catalog } from "../../../lib/catalog";
-import {stickerAnchors} from '../../../lib/listener-stickers';
-import {specialReward} from '../../../lib/special-rewards';
+import {stickerAnchors,readStickerPlacements} from '../../../lib/listener-stickers';
+import {specialReward,rewardAvailable} from '../../../lib/special-rewards';
+import {stickerBookSchema} from '../../../lib/sticker-book';
 export const dynamic="force-dynamic";
+const placementsSchema=z.array(z.object({id:z.string().min(1).max(100),anchor:z.enum(stickerAnchors),x:z.number().finite().min(0).max(1),y:z.number().finite().min(0).max(1)})).max(1000);
 export async function GET(){return Response.json(await listenerData(),{headers:privateHeaders});}
 export async function POST(request:Request){
  if(!sameOrigin(request))return Response.json({error:"Invalid origin"},{status:403,headers:privateHeaders});
  const user=await getChatGPTUser();
  if(!user)return Response.json({error:"Sign in to use your listener profile."},{status:401,headers:privateHeaders});
- let raw;try{raw=await request.json();}catch{return Response.json({error:"Invalid profile update"},{status:400,headers:privateHeaders});}
+ let raw;try{const text=await request.text();if(text.length>600000)return Response.json({error:'This profile update is too large.'},{status:413,headers:privateHeaders});raw=JSON.parse(text);}catch{return Response.json({error:"Invalid profile update"},{status:400,headers:privateHeaders});}
  const parsed=z.discriminatedUnion("action",[
   z.object({action:z.literal("create")}),
   z.object({action:z.literal("redeem"),rewardId:z.string().min(1).max(100)}),
   z.object({action:z.literal("favorite"),songId:z.string().min(1).max(100),favorite:z.boolean()}),
+  z.object({action:z.literal('sticker-book'),book:stickerBookSchema}),
+  z.object({action:z.literal('move-page-stickers'),book:stickerBookSchema,sourcePlacements:placementsSchema}),
   z.object({action:z.literal("profile"),name:z.string().trim().min(1).max(80).refine(s=>!/[\p{C}]/u.test(s)),theme:z.enum(listenerThemes),featured:z.array(z.string().max(100)).max(1000)}),
   z.object({action:z.literal("stickers"),placements:z.array(z.object({id:z.string().min(1).max(100),anchor:z.enum(stickerAnchors),x:z.number().finite().min(0).max(1),y:z.number().finite().min(0).max(1)})).max(1000)})
  ]).safeParse(raw);
- if(!parsed.success)return Response.json({error:"Check your profile name, theme and decorations."},{status:400,headers:privateHeaders});
+ if(!parsed.success)return Response.json({error:"Check your profile or book names, backgrounds and sticker positions."},{status:400,headers:privateHeaders});
  const body=parsed.data,now=Date.now();
  if(body.action==="create"){
   await env.DB!.prepare("INSERT OR IGNORE INTO listener_profiles (user_id,name,theme,featured,created_at,updated_at) VALUES (?,'Music lover','ocean','[]',?,?)").bind(user.userId,now,now).run();
@@ -30,6 +34,9 @@ export async function POST(request:Request){
   if(body.action==="redeem"){
    const reward=specialReward(body.rewardId);
    if(!reward)return Response.json({error:"That special reward is not available."},{status:404,headers:privateHeaders});
+   const owned=await env.DB!.prepare("SELECT reward_id FROM listener_reward_purchases WHERE user_id=? AND reward_id=?").bind(user.userId,reward.id).first();
+   if(owned)return Response.json(await listenerData(),{headers:privateHeaders});
+   if(!rewardAvailable(reward,now))return Response.json({error:"This limited-time collection is closed. Stickers already collected stay yours."},{status:410,headers:privateHeaders});
    // One atomic statement checks the latest balance and buys once. Concurrent
    // exchanges cannot overspend, and retries never charge for an owned reward.
    await env.DB!.prepare("INSERT OR IGNORE INTO listener_reward_purchases (user_id,reward_id,cost,purchased_at) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM listener_note_awards WHERE user_id=?)-(SELECT COALESCE(SUM(cost),0) FROM listener_reward_purchases WHERE user_id=?)>=?").bind(user.userId,reward.id,reward.cost,now,user.userId,user.userId,reward.cost).run();
@@ -40,6 +47,31 @@ export async function POST(request:Request){
    if(!(await catalog()).some(s=>s.id===body.songId))return Response.json({error:"Song not found"},{status:404,headers:privateHeaders});
    if(body.favorite)await env.DB!.prepare("INSERT OR IGNORE INTO listener_favorites (user_id,song_id,created_at) VALUES (?,?,?)").bind(user.userId,body.songId,now).run();
    else await env.DB!.prepare("DELETE FROM listener_favorites WHERE user_id=? AND song_id=?").bind(user.userId,body.songId).run();
+  }else if(body.action==='sticker-book'||body.action==='move-page-stickers'){
+   const own=await listenerData(),allowed=new Set(own.awards.map(award=>award.id));
+   if(body.book.pages.some(page=>page.stickers.some(sticker=>!allowed.has(sticker.id))))return Response.json({error:'Only stickers in your collection can go in your book.'},{status:400,headers:privateHeaders});
+   const {title,pages,revision}=body.book;
+   if(body.action==='move-page-stickers'){
+    const raw=await env.DB!.prepare('SELECT featured,placements FROM listener_profiles WHERE user_id=?').bind(user.userId).first<{featured:string;placements:string}>();
+    let featured:string[]=[];try{featured=JSON.parse(raw?.featured||'[]').filter((id:unknown)=>typeof id==='string'&&allowed.has(id));}catch{}
+    const current=readStickerPlacements(raw?.placements||'[]',featured);
+    if(!current.length||JSON.stringify(current)!==JSON.stringify(body.sourcePlacements))return Response.json({error:'Your page decorations changed. Cancel editing and reopen the book to move the latest stickers.'},{status:409,headers:privateHeaders});
+    const inBook=new Set(pages.flatMap(page=>page.stickers.map(sticker=>sticker.id)));
+    if(current.some(sticker=>!inBook.has(sticker.id)))return Response.json({error:'Keep every transferred sticker in the book before saving.'},{status:400,headers:privateHeaders});
+    const encoded=JSON.stringify(pages),guard="EXISTS(SELECT 1 FROM listener_profiles WHERE user_id=? AND featured=? AND placements=?)";
+    const write=revision===0
+     ?env.DB!.prepare('INSERT OR IGNORE INTO listener_sticker_books(user_id,title,pages,revision,updated_at) SELECT ?,?,?,1,? WHERE '+guard).bind(user.userId,title,encoded,now,user.userId,raw!.featured,raw!.placements)
+     :env.DB!.prepare('UPDATE listener_sticker_books SET title=?,pages=?,revision=revision+1,updated_at=? WHERE user_id=? AND revision=? AND '+guard).bind(title,encoded,now,user.userId,revision,user.userId,raw!.featured,raw!.placements);
+    // Both writes share one D1 transaction. Revision and exact-layout guards
+    // prevent a stale tab from clearing decorations that were just changed.
+    const moved=await env.DB!.batch([write,env.DB!.prepare("UPDATE listener_profiles SET featured='[]',placements='[]',updated_at=? WHERE user_id=? AND featured=? AND placements=? AND EXISTS(SELECT 1 FROM listener_sticker_books WHERE user_id=? AND revision=? AND title=? AND pages=?)").bind(now,user.userId,raw!.featured,raw!.placements,user.userId,revision+1,title,encoded)]);
+    if(moved.some(result=>result.meta.changes!==1))return Response.json({error:'Your book or page changed in another tab. Cancel editing and try again; your stickers stay collected.'},{status:409,headers:privateHeaders});
+    return Response.json(await listenerData(),{headers:privateHeaders});
+   }
+   const result=revision===0
+    ?await env.DB!.prepare('INSERT OR IGNORE INTO listener_sticker_books(user_id,title,pages,revision,updated_at) VALUES(?,?,?,1,?)').bind(user.userId,title,JSON.stringify(pages),now).run()
+    :await env.DB!.prepare('UPDATE listener_sticker_books SET title=?,pages=?,revision=revision+1,updated_at=? WHERE user_id=? AND revision=?').bind(title,JSON.stringify(pages),now,user.userId,revision).run();
+   if(result.meta.changes!==1)return Response.json({error:'Your book changed in another tab. Cancel editing to load the latest book before trying again.'},{status:409,headers:privateHeaders});
   }else{
    const own=await listenerData();
    const allowed=new Set(own.awards.map(a=>a.id));

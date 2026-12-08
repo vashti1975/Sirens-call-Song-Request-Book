@@ -20,11 +20,12 @@ await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,sh
 await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id) VALUES (?,'anime-3','listener',500,'older-show')").bind(crypto.randomUUID()).run();
 sql.exec("INSERT INTO show_plays VALUES ('active-show:anime-2','active-show','anime-2'); INSERT INTO midibard_aliases VALUES ('saved-file','anime-1'); INSERT INTO song_edits(id,title,artist,song_set,note,updated_at) VALUES ('custom','Custom song','Songbook','Anime','kept',1)");
 const snapshot=()=>Object.fromEntries(sql.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name!='show_state'").all().map(({name})=>[name,sql.prepare(`SELECT * FROM ${name} ORDER BY rowid`).all()]));
-const before=snapshot();
 const stateBefore=sql.prepare('SELECT * FROM show_state ORDER BY id').all();
 const dir=mkdtempSync(join(tmpdir(),'songbook-totals-reset-'));
-await build({stdin:{contents:"export * as manage from './app/api/manage/route.ts'; export * as requests from './app/api/request/route.ts'; export * as publicCatalog from './app/api/catalog/route.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'env',setup(b){b.onLoad({filter:/songs\.ts$/},args=>({contents:fixtureSongsSource(readFileSync(args.path,"utf8")),loader:"ts"}));b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth-mock'}));b.onLoad({filter:/.*/,namespace:'auth-mock'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
+await build({stdin:{contents:"export {syncTables} from './lib/midibard.ts';export * as manage from './app/api/manage/route.ts'; export * as requests from './app/api/request/route.ts'; export * as publicCatalog from './app/api/catalog/route.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'env',setup(b){b.onLoad({filter:/songs\.ts$/},args=>({contents:fixtureSongsSource(readFileSync(args.path,"utf8")),loader:"ts"}));b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth-mock'}));b.onLoad({filter:/.*/,namespace:'auth-mock'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
 const mod=await import(join(dir,'test.mjs'));
+await mod.syncTables();
+const before=snapshot();
 const publicData=await (await mod.publicCatalog.GET()).json();
 assert.equal(publicData.statuses['anime-1'].requested,true);
 assert.equal(publicData.statuses['anime-2'].played,true);

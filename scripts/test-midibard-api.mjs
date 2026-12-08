@@ -7,12 +7,13 @@ import assert from 'node:assert/strict';
 import {fixtureSongsSource} from './fixtures/catalog.mjs';
 const sql=new DatabaseSync(':memory:');
 for(const name of readdirSync('drizzle').filter(n=>n.endsWith('.sql')).sort())sql.exec(readFileSync('drizzle/'+name,'utf8'));
-function statement(text,args=[]){return {bind(...v){return statement(text,v)},async run(){return sql.prepare(text).run(...args)},async first(){return sql.prepare(text).get(...args)||null},async all(){return {results:sql.prepare(text).all(...args)}}};}
+let beforeRun=null;
+function statement(text,args=[]){return {bind(...v){return statement(text,v)},async run(){beforeRun?.(text);return sql.prepare(text).run(...args)},async first(){return sql.prepare(text).get(...args)||null},async all(){return {results:sql.prepare(text).all(...args)}}};}
 globalThis.TEST_ENV={SONGBOOK_OWNER_EMAIL:'owner@example.test',DB:{prepare:statement,async batch(items){return Promise.all(items.map(i=>i.run()));}}};
 globalThis.TEST_USER={email:'owner@example.test'};
 const dir=mkdtempSync(join(tmpdir(),'midibard-api-test-'));
-await build({stdin:{contents:"export * from './app/api/midibard/native/route.ts';export * as legacy from './app/api/midibard/route.ts';export * as listenerRequest from './app/api/request/route.ts';export * from './lib/midibard-api.ts';export * from './lib/midibard-api-lengths.ts';export {songs} from './lib/songs.ts';export {catalog} from './lib/catalog.ts';export {hashToken,fileKey} from './lib/midibard.ts';export {showBudget,setHourLimit} from './lib/show-budget.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'mocks',setup(b){b.onLoad({filter:/songs\.ts$/},args=>({contents:fixtureSongsSource(readFileSync(args.path,'utf8')),loader:'ts'}));b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth'}));b.onLoad({filter:/.*/,namespace:'auth'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
-const {POST,legacy,listenerRequest,apiConnectionSchema,planApiLengths,songs,catalog,hashToken,fileKey,showBudget,setHourLimit}=await import(join(dir,'test.mjs'));
+await build({stdin:{contents:"export * from './app/api/midibard/native/route.ts';export * as legacy from './app/api/midibard/route.ts';export * as companionManage from './app/api/midibard/manage/route.ts';export * as listenerRequest from './app/api/request/route.ts';export * from './lib/midibard-api.ts';export * from './lib/midibard-api-lengths.ts';export {songs} from './lib/songs.ts';export {catalog} from './lib/catalog.ts';export {hashToken,fileKey} from './lib/midibard.ts';export {showBudget,setHourLimit} from './lib/show-budget.ts';",resolveDir:process.cwd()},bundle:true,platform:'node',format:'esm',outfile:join(dir,'test.mjs'),plugins:[{name:'mocks',setup(b){b.onLoad({filter:/songs\.ts$/},args=>({contents:fixtureSongsSource(readFileSync(args.path,'utf8')),loader:'ts'}));b.onResolve({filter:/^cloudflare:workers$/},()=>({path:'env',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const env=globalThis.TEST_ENV'}));b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'auth'}));b.onLoad({filter:/.*/,namespace:'auth'},()=>({contents:'export const getChatGPTUser=async()=>globalThis.TEST_USER'}));}}]});
+const {POST,legacy,companionManage,listenerRequest,apiConnectionSchema,planApiLengths,songs,catalog,hashToken,fileKey,showBudget,setHourLimit}=await import(join(dir,'test.mjs'));
 const connection={url:'https://songbook-test.trycloudflare.com',token:'private-api-token'};
 const first=songs[0],second=songs.find(s=>s.title!==first.title);
 const remoteSong=(song,id,ms)=>({songId:id,fileName:song.title+' - '+song.artist+'.mid',name:song.title,artist:song.artist,durationMs:ms,isValid:true});
@@ -170,5 +171,64 @@ localEvent={...localEvent,eventId:crypto.randomUUID(),file:'Unknown tune.mid'};a
 console.log('Passed: API /say delivery with optional names, blank names, non-requested songs, current Names in /s switch, companion auth, read-only playback, late-request preservation, replay isolation, duplicate-companion suppression, pause/stop, exact filenames and expired-lease protection.');
 failure=401;const denied=await POST(request({action:'status'}));assert.equal(denied.status,401);assert(!(await denied.text()).includes(connection.token));failure=0;
 await POST(request({action:'disconnect'}));assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);assert.equal((await statement('SELECT playing FROM midibard_playback').first()).playing,0);assert.equal((await catalog()).find(s=>s.id===first.id).durationSeconds,181);
+// A stalled API cannot block the first song or require a manual toggle.
+status={...status,playback:{state:'ready',nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID(),fileName:remotePlaylist.songs[0].fileName,positionMs:0}}};
+await POST(request({action:'connect'}));
+localEvent={...localEvent,eventId:crypto.randomUUID(),file:status.playback.nowPlaying.fileName};
+const countEvents=async()=>(await statement('SELECT COUNT(*) AS n FROM midibard_events').first()).n;
+const beforeFirst=await countEvents();
+assert.equal((await collect()).deliveryOnly,true,'while the API is healthy the companion only delivers chat');
+await statement("UPDATE midibard_api_health SET last_seen=?").bind(Date.now()-31000).run();
+assert.equal((await legacy.POST(companionRequest({...localEvent,showId:'stale-show'}))).status,409);
+assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,1,'a stale companion event cannot take over');
+await collect({action:'state'});
+assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);
+assert.equal(await countEvents(),beforeFirst+1,'first heartbeat after a missed API start records the playing song');
+await collect({action:'state'});assert.equal(await countEvents(),beforeFirst+1,'fallback heartbeat never records a second play');
+const beforeInactive=calls.length;
+let inactive=await POST(request({action:'status'}));assert.equal(inactive.status,409);assert.equal((await inactive.json()).code,'API_INACTIVE');
+assert.equal(calls.length,beforeInactive,'an inactive API returns companion mode even when its tunnel is unreachable');
+// An old owner poll cannot regain control after a new show either.
+await statement("UPDATE midibard_api_playback SET show_id='old-api-show'").run();
+assert.equal((await POST(request({action:'status'}))).status,409);
+assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);
+
+// Handoff during an already-recorded song reuses its play and announcement.
+await POST(request({action:'connect'}));
+status={...status,latestEventSequence:30,playback:{...status.playback,state:'playing',nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID()}}};
+await POST(request({action:'status'}));
+localEvent={...localEvent,eventId:crypto.randomUUID()};
+assert((await collect()).announcement,'the API announcement is available before handoff');
+const beforeHandoff=await countEvents(),apiEvent=(await statement('SELECT event_id FROM midibard_playback').first()).event_id;
+await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id) VALUES('handoff-late',?,'late',?,?)").bind(first.id,Date.now()+1,show).run();
+await statement("UPDATE midibard_api_health SET last_seen=?").bind(Date.now()-31000).run();
+const continued=await collect({action:'state'});
+assert(continued.announcement,'the same locally deduplicating companion can keep delivering chat');
+assert.equal((await statement('SELECT event_id FROM midibard_playback').first()).event_id,apiEvent);
+assert.equal(await countEvents(),beforeHandoff);
+assert.equal((await statement("SELECT played_at FROM listener_requests WHERE id='handoff-late'").first()).played_at,null,'handoff cannot complete a request that arrived after the start');
+await collect({action:'state',playing:false});assert.equal((await statement('SELECT playing FROM midibard_playback').first()).playing,0);
+await collect({action:'state',playing:true});assert.equal(await countEvents(),beforeHandoff,'pause and resume after handoff retain identity');
+// A real replay gets a new local ID and is still a separate performance.
+localEvent={...localEvent,eventId:crypto.randomUUID()};await collect();assert.equal(await countEvents(),beforeHandoff+1);
+
+// Refresh connection is an explicit return to the existing companion key.
+await POST(request({action:'connect'}));
+status={...status,latestEventSequence:31,playback:{...status.playback,nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID()}}};await POST(request({action:'status'}));
+localEvent={...localEvent,eventId:crypto.randomUUID()};
+const beforeRefresh=await countEvents();
+const refreshed=await companionManage.POST(new Request('https://songbook.test/api/midibard/manage',{method:'POST',headers:{Origin:'https://songbook.test','Content-Type':'application/json'},body:JSON.stringify({action:'refresh'})}));
+assert.equal(refreshed.status,200);assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);
+await collect({action:'state'});
+assert.equal(await countEvents(),beforeRefresh,'refresh can claim an API performance before its first chat delivery without duplicating it');
+assert.equal((await statement('SELECT playing FROM midibard_playback').first()).playing,1);
+assert((await statement('SELECT confirmed_at FROM midibard_connection_refresh').first()).confirmed_at);
+assert.equal((await POST(request({action:'status'}))).status,409,'an old API tab cannot take control back after companion refresh');
+assert(calls.filter(call=>call.method==='POST').every(call=>/playback\/(pause|load-song)$/.test(new URL(call.url).pathname)),'automatic recovery never issues remote playback commands');
+// A refresh racing the final write of an old status poll cannot reselect API.
+await POST(request({action:'connect'}));
+beforeRun=text=>{if(text.startsWith('INSERT INTO midibard_api_playback')){beforeRun=null;sql.exec("UPDATE midibard_api_playback SET active=0 WHERE id='owner'");}};
+await POST(request({action:'status'}));assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);
+console.log('Passed: first-song fallback, stale-event isolation, takeover without tunnel access, stale-tab exclusion, ongoing-song deduplication, late-request preservation, pause/resume/replay and companion refresh without re-pairing.');
 globalThis.fetch=nativeFetch;
 console.log('Passed: official API contract, owner/CSRF protection, tunnel validation, private Bearer auth, length rounding, saved/ignored/ambiguous matches, longest arrangement, one-hour budget, live start/pause/resume/replay, deduplication, control handles, reconnection and disconnect.');

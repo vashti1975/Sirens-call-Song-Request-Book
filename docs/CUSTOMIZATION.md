@@ -1,6 +1,6 @@
 # Customize the starter
 
-Open the **Appearance** panel at the top of the signed-in owner page.
+Open the **Appearance** panel under **More tools → Setup** on the signed-in owner page.
 
 - Set the songbook title and subtitle.
 - Choose accent, page background, panel and text colors.
@@ -30,3 +30,11 @@ Uploads are saved as small image data URLs in the appearance settings, so the st
 - `public/default-chibi.png`: generic moogle bard default.
 
 The default chibi was newly generated as a simple transparent moogle with a lute, with no personal character likeness, tattoos or band branding. It is a starter asset rather than the owner's artwork. Add songs through the owner interface; do not commit a personal catalog into `lib/songs.ts`.
+
+## Holiday songs, seasonal slots and books
+
+Add your own songs with the Halloween or Christmas set, then enable those sections above the owner request list. The listener notice appears only when the enabled section contains songs. Normal music starts enabled and holiday music starts disabled.
+
+`lib/special-rewards.ts` includes three generic seasonal slots as examples. Set your own event dates, titles, note prices and artwork. The example window ends after January 5, 2027 (America/Chicago); update it for future events. Existing reward IDs identify permanent ownership, so retain an ID when changing its label or artwork. Slots using `/default-chibi.png` follow the configured chibi; custom per-reward artwork uses its own path.
+
+Listener sticker books follow the configured chibi and keep their own named pages and built-in backgrounds. Book/page names and layouts are private to each listener. No listener-specific grants are bundled.

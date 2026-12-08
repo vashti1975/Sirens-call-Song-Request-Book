@@ -9,6 +9,8 @@ import { requestHistoryStart, requestTotalsCondition, resetRequestTotals } from 
 import { playStatements } from "../../../lib/midibard";
 import { areRequestsOpen, setRequestsOpen, includeRequesterNamesInSay, setRequesterNamesInSay } from "../../../lib/request-settings";
 import { noteAwardStatement } from "../../../lib/listener";
+import { musicSections, holidaySettings, setHolidayEnabled } from "../../../lib/holidays";
+import {readConnectionState} from '../../../lib/connection-state';
 export const dynamic = "force-dynamic";
 export async function GET() {
  if (!await isOwner()) return Response.json({error:"Owner access required"},{status:403,headers:privateHeaders});
@@ -20,7 +22,7 @@ export async function GET() {
  const counts=songs.map(s=>({songId:s.id,total:grouped.get(key(s))||0}));
  const {results:pending} = await env.DB!.prepare("SELECT id, song_id AS songId, created_at AS createdAt, requester_name AS requesterName FROM listener_requests WHERE played_at IS NULL AND show_id=? ORDER BY created_at ASC, id ASC").bind(await currentShow()).all<{id:string;songId:string;createdAt:number;requesterName:string|null}>();
  const queue=pending.filter(r=>songs.some(s=>s.id===r.songId)).map(r=>({...r,song:songs.find(s=>s.id===r.songId)}));
- return Response.json({songs,counts,totalRequests,queue,statuses:await showStatuses(songs),requestsOpen:await areRequestsOpen(),includeRequesterNames:await includeRequesterNamesInSay(),showBudget:await showBudget(songs)},{headers:privateHeaders});
+ return Response.json({connectionStatus:await readConnectionState(),holidays:await holidaySettings(),songs,counts,totalRequests,queue,statuses:await showStatuses(songs),requestsOpen:await areRequestsOpen(),includeRequesterNames:await includeRequesterNamesInSay(),showBudget:await showBudget(songs)},{headers:privateHeaders});
 }
 
 export async function DELETE(request: Request) {
@@ -58,6 +60,8 @@ export async function PATCH(request: Request) {
  if (!await isOwner()) return Response.json({error:"Owner access required"},{status:403,headers:privateHeaders});
  if (!sameOrigin(request)) return Response.json({error:"Invalid origin"},{status:403,headers:privateHeaders});
  let raw;try {raw=await request.json();}catch{return Response.json({error:"Invalid request"},{status:400,headers:privateHeaders});}
+ const holiday=z.object({action:z.literal("set-holiday"),holiday:z.enum(musicSections),enabled:z.boolean()}).safeParse(raw);
+ if(holiday.success){await setHolidayEnabled(holiday.data.holiday,holiday.data.enabled);return Response.json({ok:true,holidays:await holidaySettings()},{headers:privateHeaders});}
  const totals=z.object({action:z.literal("reset-request-totals"),confirmed:z.literal(true),operationId:z.string().uuid()}).safeParse(raw);
  if(totals.success){await resetRequestTotals(totals.data.operationId);return Response.json({ok:true},{headers:privateHeaders});}
  const hour=z.object({action:z.literal("set-hour-limit"),enabled:z.boolean()}).safeParse(raw);

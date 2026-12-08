@@ -4,13 +4,15 @@ A basic, customizable song-request program for Final Fantasy XIV bards and bard 
 
 This starter has an **empty catalog**, a simple slate-and-blue theme, and a generic moogle bard chibi. It contains no personal songs, song lists, song durations, filename matches, character images, band logos, private account grants or live-site database snapshots.
 
-## Latest updates — December 1, 2026
+## Latest updates — December 8, 2026
 
-- Request-first owner page: Playing at at the top, incoming requests directly below, and collapsed More tools for Songs, Setup and Comments.
-- Native MidiBard2 Alpha API connection, live playback tracking, conservative bulk song-length imports, and tab-session connection drafts.
-- Playlist loading retries, persistent errors, blank-metadata support and per-song validation.
-- Saved MidiBard performance-location import with explicit publishing, plus responsive location styling.
-- Existing appearance controls, empty catalog, generic artwork and plugin pairing compatibility are retained.
+- Named, private sticker books with named pages, eight backgrounds, touch placement and bulk **Move page stickers into book** transfers. Saving the transfer commits both changes together.
+- Personal request positions and wait estimates, using live playback when available and an honest unavailable state when timing is uncertain.
+- API/companion connection status beside the owner request list, temporary API retries and recovery through the existing companion without re-pairing or losing connection drafts.
+- Independent Normal music, Halloween and Christmas switches, listener holiday availability notices and server-enforced request visibility.
+- Audible incoming-request alerts with a test button and volume control; keep the owner tab open and unmuted.
+- Seasonal reward windows and permanent collected ownership, with replaceable generic reward slots in this starter.
+- Existing appearance controls, empty catalog and generic artwork remain available. Companion **v1.3.5** already supports these web changes; no new plugin package is required.
 
 ## Included
 
@@ -67,7 +69,7 @@ Licensed under AGPL-3.0 (see LICENSE). Vendored dependency notices stay with the
 Add this repository URL under `/xlsettings` → **Experimental** → **Custom Plugin Repositories**, enable it and save:
 
 ```text
-https://raw.githubusercontent.com/vashti1975/Siren-s-Call-a-song-request-program-/main/pluginmaster.json
+https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/pluginmaster.json
 ```
 
 In `/xlplugins`, install **Siren’s Call Song Request Book** for a configurable hosted songbook, or **Tramatic Sync** when replacing the existing Tramatic development installation. Install one companion on the lead bard. Disable the development copy and remove its Dev Plugin Locations entry before enabling the installed copy. Keep the saved configuration; Tramatic Sync retains its internal name, `/tramaticsync` command and existing key format.

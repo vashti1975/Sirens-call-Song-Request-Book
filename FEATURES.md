@@ -4,6 +4,9 @@
 
 - Search title, artist/source, set or notes; combine artist/set/played-status filters and sorting.
 - Request without an account. The in-game name field is optional.
+- See your own request positions and estimated waits. Shared song requests occupy one queue position; missing lengths, paused playback or stale connections suppress uncertain estimates.
+- Name your private sticker book and pages, choose backgrounds, and move existing page stickers into the book together. Collections stay available across shows.
+- Browse enabled Christmas and Halloween songs from a visible holiday notice. Normal music has its own owner switch.
 - See Playing now, Playing Next (oldest waiting request), and this-show requested/played labels.
 - See closed-request and one-hour-show status. The server enforces settings even for older open listener pages.
 - See a slim Playing at line containing world, address and optional zone coordinates, with Copy. Location changes use the five-second catalog refresh.
@@ -15,6 +18,9 @@
 
 - Change title, subtitle, logo, page/panel/accent/text colors, background image and default chibi in the Appearance panel. Upload small images or use local/HTTPS URLs.
 
+- Enable incoming-request sounds, test them and adjust volume while keeping the owner tab open.
+- See API/companion connection status next to requests and recover through the paired companion when API mode stops updating.
+- Turn Normal music, Halloween and Christmas on or off independently; previously accepted requests remain saved.
 - Add/edit songs and lengths. Removal requires confirmation while retaining records needed for history/totals/rewards.
 - View pending requests oldest first, with optional requester names and timestamps. Mark played, undo the latest clear or mark an unrequested song played.
 - Phone/touch played actions ask for confirmation. Coordinated polling prevents older refreshes from clearing waiting requests during writes.
@@ -49,3 +55,9 @@ The starter contains no personal catalog or artwork. The default generic chibi i
 ## Connection and excluded files
 
 Ignore this song remembers solo filenames you want to exclude; Allow matching restores an owner choice. Refresh connection keeps the saved key, waits for accepted companion playback, and recovers the latest recorded session without duplicating requests or played counts. Listener location updates poll separately under the header. The normal Dalamud installer feed provides general and compatible Tramatic companions.
+
+## Seasonal rewards and sticker books
+
+The starter contains generic permanent and Christmas reward slots. Configure labels, prices, artwork and date windows in `lib/special-rewards.ts`. Availability and prices are enforced by the server. Collected rewards remain owned, usable and movable after their exchange window closes. The example collection includes January 5, 2027 in full in America/Chicago.
+
+A book can contain up to 100 named pages, with up to 100 stickers per page and 2,000 in the book. It only accepts owned stickers. Bulk transfers split large collections into extra pages as needed. Cancellation leaves the main page unchanged; a successful save moves decorations and saves the book in one transaction. Revision checks protect against edits from another tab.

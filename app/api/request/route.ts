@@ -6,6 +6,7 @@ import { currentShow } from "../../../lib/show";
 import { areRequestsOpen, requestsOpenCondition } from "../../../lib/request-settings";
 import { listenerUserId } from "../../../lib/listener";
 import {budgetRevisionCondition,currentBudgetRevision,showBudget,requestFit} from "../../../lib/show-budget";
+import { holidaySettings, holidayVisible, holidayRequestCondition } from "../../../lib/holidays";
 export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
  if (!sameOrigin(request)) return Response.json({error:"Invalid origin"},{status:403});
@@ -32,10 +33,11 @@ export async function POST(request: Request) {
  for(let attempt=0;attempt<4&&!accepted;attempt++){
   const revision=await currentBudgetRevision();
   const latestShow=await currentShow(),songs=await catalog(),song=songs.find(s=>s.id===body.songId);
+  if(song&&!holidayVisible(song,await holidaySettings()))return Response.json({code:"HOLIDAY_UNAVAILABLE",error:"This music section is currently turned off. Please choose another song."},{status:409});
   if(!song)return Response.json({error:"This song is unavailable."},{status:404});
   const fit=requestFit(song,await showBudget(songs,latestShow));
   if(fit!=='ok')return Response.json({code:fit==='full'?"SHOW_TIME_FULL":"DURATION_REQUIRED",error:fit==='full'?"This song would exceed the one-hour show. Please choose a shorter song or enjoy the performance.":"Songbook needs to confirm song lengths before this request can fit the one-hour show."},{status:409,headers:{"Cache-Control":"no-store"}});
-  await env.DB!.prepare("INSERT OR IGNORE INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name,user_id) SELECT ?,?,?,?,?,?,? WHERE "+requestsOpenCondition+" AND "+budgetRevisionCondition).bind(body.id,body.songId,visitor,now,latestShow,body.requesterName||null,userId,revision).run();
+  await env.DB!.prepare("INSERT OR IGNORE INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name,user_id) SELECT ?,?,?,?,?,?,? WHERE "+requestsOpenCondition+" AND ("+holidayRequestCondition+") AND "+budgetRevisionCondition).bind(body.id,body.songId,visitor,now,latestShow,body.requesterName||null,userId,song.id,song.set,song.id,song.set,song.id,song.set,revision).run();
   accepted=!!await env.DB!.prepare("SELECT id FROM listener_requests WHERE "+ownRequest).bind(body.id,userId,userId,visitor,userId).first();
  }
  if(!accepted){

@@ -5,6 +5,8 @@ import {formatDuration} from '../lib/durations';
 import {readApiDraft,saveApiDraft,clearApiDraft} from '../lib/midibard-session';
 import './midibard-api.css';
 
+class ApiRequestError extends Error{constructor(message:string,public code?:string){super(message);}}
+
 export default function MidiBardApi({onChange,dashboard=false,settingsVisible=true,compactPlayer=false,onOpenSetup}:{onChange:()=>void;dashboard?:boolean;settingsVisible?:boolean;compactPlayer?:boolean;onOpenSetup?:()=>void}){
  const [url,setUrl]=useState(''),[token,setToken]=useState(''),[connection,setConnection]=useState<ApiConnection|null>(null);
  const [status,setStatus]=useState<ApiStatus|null>(null),[playlists,setPlaylists]=useState<ApiPlaylists>([]),[playlist,setPlaylist]=useState<ApiPlaylist|null>(null);
@@ -19,14 +21,14 @@ export default function MidiBardApi({onChange,dashboard=false,settingsVisible=tr
  useEffect(()=>{let cancelled=false;void fetch('/api/midibard/native',{cache:'no-store'}).then(async response=>{if(response.ok){const value=await response.json() as {active:boolean};if(!cancelled)setApiActive(value.active);}}).catch(()=>{});return()=>{cancelled=true;};},[]);
  async function call<T>(action:string,extra:object={},using=active.current):Promise<T>{
   const response=await fetch('/api/midibard/native',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,connection:using,...extra}),cache:'no-store'});
-  const data=await response.json();if(!response.ok){const error=data as {error?:string};throw new Error(error.error||'Could not complete the MidiBard request.');}return data as T;
+  const data=await response.json();if(!response.ok){const error=data as {error?:string;code?:string};throw new ApiRequestError(error.error||'Could not complete the MidiBard request.',error.code);}return data as T;
  }
  useEffect(()=>{
   if(!connection)return;
   let cancelled=false;
   function poll(){
    if(lock.current||pollTask.current)return;
-   pollTask.current=(async()=>{try{const next=await call<ApiStatus>('status',{},connection);if(!cancelled){setStatus(next);setConnectionError('');onUpdate.current();}}catch(e){if(!cancelled){setConnectionError(e instanceof Error?e.message:'MidiBard connection failed.');setStatus(null);}}finally{pollTask.current=null;}})();
+   pollTask.current=(async()=>{try{const next=await call<ApiStatus>('status',{},connection);if(!cancelled){setStatus(next);setConnectionError('');onUpdate.current();}}catch(e){if(!cancelled){setStatus(null);if(e instanceof ApiRequestError&&e.code==='API_INACTIVE'){active.current=null;setConnection(null);setApiActive(false);setConnectionError('');setMessage(e.message);onUpdate.current();}else setConnectionError((e instanceof Error?e.message:'MidiBard connection failed.')+' Retrying automatically. If API updates remain unavailable, your paired companion can take over.');}}finally{pollTask.current=null;}})();
   }
   const timer=setInterval(()=>{void poll();},5000);return()=>{cancelled=true;clearInterval(timer);};
  },[connection]);
@@ -39,7 +41,7 @@ export default function MidiBardApi({onChange,dashboard=false,settingsVisible=tr
   setPlaylist(null);setPlaylistId('');setSelectedSong('');onUpdate.current();
  });}
  async function choosePlaylist(value:string){setPlaylistId(value);setSelectedSong('');setIssues([]);setMessage('');setPlaylist(null);if(value)await run(async()=>{const next=await call<ApiPlaylist>('playlist',{playlistId:Number(value)});setPlaylist(next);setIssues(next.issues||[]);setMessage(`${next.songs.length} songs loaded from ${next.name}. Click Load song lengths to import their lengths.`);});}
- async function disconnect(){await run(async()=>{await call('disconnect');active.current=null;setConnection(null);setStatus(null);setPlaylists([]);setPlaylist(null);forgetDraft();setIssues([]);setApiActive(false);setMessage('API disconnected and connection details cleared. Saved song lengths and filename matches are kept.');onUpdate.current();});}
+ async function disconnect(){await run(async()=>{await call('disconnect');active.current=null;setConnection(null);setStatus(null);setConnectionError('');setPlaylists([]);setPlaylist(null);setIssues([]);setApiActive(false);setMessage('API updates stopped. Your paired companion can update playback. API details, song lengths and filename matches are kept.');onUpdate.current();});}
  async function importLengths(){if(!playlist)return;await run(async()=>{const result=await call<{matched:number;issues:string[]}>('import-lengths',{playlistId:playlist.id});setMessage(`${result.matched} song lengths loaded from ${playlist.name}.`);setIssues(result.issues);onUpdate.current();});}
  async function control(action:string){await run(async()=>{await call(action,{playbackId:status?.playback.nowPlaying?.playbackId});setStatus(await call<ApiStatus>('status'));onUpdate.current();});}
  const now=status?.playback.nowPlaying,controls=status?.controls;
@@ -60,7 +62,7 @@ export default function MidiBardApi({onChange,dashboard=false,settingsVisible=tr
    {!connection?<>
     <ol><li>In MidiBard2 Alpha, open <strong>Settings → Remote Control</strong>. Enable the server and its Cloudflare tunnel. Keep <strong>Accept song requests</strong> and <strong>Auto-play requests</strong> off in MidiBard when using this songbook’s request page.</li><li>Paste the tunnel’s HTTPS address and your <strong>Remote Control token</strong> below. Use the address without a page path or token.</li></ol>
     <div className="api-connect-fields"><label>MidiBard tunnel address<input type="url" placeholder="https://your-tunnel.trycloudflare.com" autoComplete="off" value={url} onChange={e=>updateDraft(e.target.value,token)}/></label><label>Remote Control token<input type="password" autoComplete="off" value={token} onChange={e=>updateDraft(url,e.target.value)}/></label></div>
-    <p><small>These details stay in this browser tab’s session when you refresh. Click Connect API to reconnect. Disconnect API or Forget details clears them. Keep the token private. If MidiBard restarts, its tunnel address may change.</small></p>
+    <p><small>These details stay in this browser tab’s session when you refresh or stop API updates. Click Connect API to reconnect, or Forget details to clear them. Keep the token private. If MidiBard restarts, its tunnel address may change.</small></p>
     <button className="primary-button" disabled={busy||!url.trim()||!token.trim()} onClick={()=>void connect()}>{busy?'Connecting…':'Connect API'}</button>
     <button className="edit-button" disabled={busy||!url&&!token} onClick={()=>forgetDraft()}>Forget details</button>
     {apiActive&&<p>API mode is selected. Reconnect to resume live updates, or <button className="edit-button" disabled={busy} onClick={()=>void disconnect()}>Stop API updates</button> to return to the companion.</p>}
@@ -72,6 +74,7 @@ export default function MidiBardApi({onChange,dashboard=false,settingsVisible=tr
     <details className="sync-section"><summary>Chat announcements &amp; performance help</summary><p>For <strong>/say announcements</strong>, keep your paired <strong>Siren’s call Song Request Book</strong> plugin enabled on your lead bard. In API mode it only delivers chat; playback and song lengths use MidiBard’s API.</p>
     <p>Requested songs announce <strong>By Request</strong> with the title and artist. Use <strong>Names in /s</strong> in Show settings to include requester names. Use <code>/tramaticsync announcements on</code> or <code>/songbooksync announcements on</code> for your installed plugin. Turn MidiBard’s own Post Song announcement off if enabled, so each song is announced once.</p></details>
     <button className="edit-button" disabled={busy} onClick={()=>void disconnect()}>Disconnect API</button>
+    <p><small>Brief interruptions retry automatically. After 30 seconds without API updates, your paired companion can take over playback updates. Use Connect API to switch back. Refresh connection in companion settings also returns playback to the companion.</small></p>
    </>}
    {storageError&&<p role="alert">{storageError}</p>}{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}{connectionError&&<p role="alert">{connectionError}</p>}
    {!!issues.length&&<details className="sync-section"><summary>Review song lengths ({issues.length})</summary><ul className="api-issues">{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></details>}

@@ -25,7 +25,7 @@ MidiBard 2 must remain enabled. The website is still the owner/listener interfac
 
 ## Build and releases
 
-Both projects use `Dalamud.NET.Sdk/15.0.0`, .NET 10, and version 1.3.4. The Windows workflow downloads pinned official API 15 libraries, tests standard and Alpha playback/announcement logic and installer packaging, and compiles both assemblies. Packaging checks the manifest’s internal name, assembly version and API against its project and only includes the plugin DLL, its generated manifest and AGPL license. No connection settings, keys, songs, private artwork or host libraries are distributed.
+Both projects use `Dalamud.NET.Sdk/15.0.0`, .NET 10, and version 1.3.5. The Windows workflow downloads pinned official API 15 libraries, tests standard and Alpha playback/announcement logic and installer packaging, and compiles both assemblies. Packaging checks the manifest’s internal name, assembly version and API against its project and only includes the plugin DLL, its generated manifest and AGPL license. No connection settings, keys, songs, private artwork or host libraries are distributed.
 
 After successful compilation on main, the workflow publishes a versioned GitHub release and writes its two-entry `pluginmaster.json` to main. Install/update URLs point to the corresponding versioned ZIPs in that release. Failed builds do not update the feed. Existing release tags are not overwritten: increase both projects’ Version and AssemblyVersion for another release. The repository and release downloads must be public for Dalamud to fetch the feed without authentication.
 
@@ -50,3 +50,7 @@ Compiled packages and the release feed appear in `plugin-dist`. `public/Songbook
 References: [custom repository format](https://dalamud.dev/plugin-publishing/custom-repositories/) and [API 15 SDK](https://dalamud.dev/versions/v15/).
 
 Public installer mirror for the same compiled general and Tramatic packages: [https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json](https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json). This mirror remains usable while GitHub repository visibility is being changed.
+
+## December 8 web compatibility
+
+The sticker-book, personal-queue, holiday, request-sound and connection-recovery updates use the existing v1.3.5 companion protocol. They do not require a plugin version bump or a new installer ZIP. Both existing v1.3.5 packages remain current. The previous Windows build passed for the unchanged plugin sources; live game confirmation must wait until maintenance ends.

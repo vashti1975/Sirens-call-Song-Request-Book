@@ -8,6 +8,7 @@ import { LockKeyhole, Heart, ExternalLink, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { compare, findSongs, setNames, type Song, type SortField } from "../lib/songs";
 import ListenerProfile from "./listener-profile";
+import PersonalQueue from "./personal-queue";
 import SpecialRewards from "./special-rewards";
 import ListenerPageStickers from "./listener-page-stickers";
 import ListenerMusicBackground from "./listener-music-background";
@@ -15,6 +16,7 @@ import ListenerFeedbackForm from "./listener-feedback-form";
 import {formatDuration} from "../lib/durations";
 import type {PublicBudget} from "../lib/show-budget";
 import BandLinks from "./band-links";
+import {holidays,type Holiday,type HolidaySettings} from "../lib/holiday-types";
 import { type ListenerProfileData, requestAward } from "../lib/listener-rewards";
 export default function RequesterSongbook({embedded:embeddedProp=false}:{embedded?:boolean}) {
  const {appearance}=useAppearance();
@@ -30,6 +32,7 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  async function profileAction(action:Record<string,unknown>){if(profileWriting.current)return false;profileWriting.current=true;profileSequence.current++;setProfileBusy(true);try{const r=await fetch("/api/listener",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(action)});const d=await r.json() as ListenerProfileData&{error?:string};if(!r.ok)throw new Error(d.error||"Couldn’t save your profile.");applyProfile(d);return true;}catch(e){setError(e instanceof Error?e.message:"Unable to save profile");return false;}finally{profileWriting.current=false;setProfileBusy(false);}}
  const [statuses,setStatuses]=useState<Record<string,{requested:boolean;played:boolean;playing?:boolean}>>({});
  const [songs,setSongs]=useState<Song[]>([]);
+ const [holidayAvailability,setHolidayAvailability]=useState<HolidaySettings|null>(null);
  const [nextSongId,setNextSongId]=useState<string|null>(null);
  const [requestsOpen,setRequestsOpen]=useState<boolean|null>(null);
  const [showLimit,setShowLimit]=useState<PublicBudget|null>(null);
@@ -41,7 +44,7 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  const [selected,setSelected]=useState<Song|null>(null);const [busy,setBusy]=useState(false);const [success,setSuccess]=useState("");
  const [requestId,setRequestId]=useState("");
  const [requesterName,setRequesterName]=useState("");
- async function load(quiet=false){if(!quiet)setLoading(true);try{const r=await fetch("/api/catalog",{cache:"no-store"});if(!r.ok)throw new Error("The song list couldn’t load. Please try again.");const data=await r.json() as {songs:Song[];statuses:Record<string,{requested:boolean;played:boolean;playing?:boolean}>;playingNextSongId:string|null;playingLocation:PlayingLocation|null;requestsOpen:boolean;showLimit:PublicBudget};setShowLimit(data.showLimit);setRequestsOpen(data.requestsOpen);setSongs(data.songs);setStatuses(data.statuses);setNextSongId(data.playingNextSongId??null);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load songs");}finally{setLoading(false);}}
+ async function load(quiet=false){if(!quiet)setLoading(true);try{const r=await fetch("/api/catalog",{cache:"no-store"});if(!r.ok)throw new Error("The song list couldn’t load. Please try again.");const data=await r.json() as {holidays:HolidaySettings;songs:Song[];statuses:Record<string,{requested:boolean;played:boolean;playing?:boolean}>;playingNextSongId:string|null;requestsOpen:boolean;showLimit:PublicBudget};setHolidayAvailability(data.holidays);setShowLimit(data.showLimit);setRequestsOpen(data.requestsOpen);setSongs(data.songs);setSet(current=>current!=="All"&&!data.songs.some(song=>song.set===current)?"All":current);setStatuses(data.statuses);setNextSongId(data.playingNextSongId??null);setError("");}catch(e){setError(e instanceof Error?e.message:"Unable to load songs");}finally{setLoading(false);}}
  useEffect(()=>{load();loadProfile();const timer=setInterval(()=>{load(true);loadProfile();},5000);return ()=>clearInterval(timer);},[]);
  useEffect(()=>{
   function onKey(event:KeyboardEvent){
@@ -55,15 +58,19 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  },[selected]);
  const nowPlaying=songs.find(song=>statuses[song.id]?.playing);
  const playingNext=songs.find(song=>song.id===nextSongId);
- const canRequest=(song:Song)=>requestsOpen===true&&(!showLimit?.enabled||showLimit.fit[song.id]==='ok');
+ const canRequest=(song:Song)=>requestsOpen===true&&songs.some(s=>s.id===song.id)&&(!showLimit?.enabled||showLimit.fit[song.id]==='ok');
  const requestLabel=(song:Song)=>requestsOpen===null?'Checking…':!requestsOpen?'Requests closed':!showLimit?.enabled||showLimit.fit[song.id]==='ok'?'Request':showLimit.fit[song.id]==='length-needed'?'Length needed':'Show full';
  const artists=useMemo(()=>[...new Set(songs.map(song=>song.artist))].sort(compare),[songs]);
  const visible=useMemo(()=>findSongs({query,set,artist,sort,direction},songs).filter(s=>(!onlyFavorites||!profile?.enabled||profile.favorites.includes(s.id))&&(showFilter==='all'||(showFilter==='played'?!!statuses[s.id]?.played:!statuses[s.id]?.played))),[songs,query,set,artist,sort,direction,showFilter,statuses,onlyFavorites,profile?.enabled,profile?.favorites]);
  const filtered=!!query||set!=="All"||artist!=="All"||showFilter!=="all"||onlyFavorites;
  function clearFilters(){setQuery("");setSet("All");setArtist("All");setShowFilter("all");setOnlyFavorites(false);}
+ const availableHolidays=holidays.filter(holiday=>holidayAvailability?.[holiday]&&songs.some(song=>song.set===holiday));
+ function browseHoliday(holiday:Holiday){clearFilters();setSet(holiday);document.getElementById("listener-catalog")?.scrollIntoView({block:"start"});}
  async function submit(){if(!selected||busy||!canRequest(selected))return;setBusy(true);setError("");try{const r=await fetch("/api/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({songId:selected.id,id:requestId,requesterName:requesterName.trim(),embedded})});const d=await r.json() as {error?:string;code?:string};if(d.code==="REQUESTS_CLOSED")setRequestsOpen(false);if(!r.ok)throw new Error(d.error||"Couldn’t send request. Try again.");setSuccess(`Your request for “${selected.title}” has been sent to Songbook!`);setSelected(null);await Promise.all([load(true),loadProfile(true)]);}catch(e){setError(e instanceof Error?e.message:"Unable to send request");}finally{setBusy(false);}}
  return <main ref={pageRef} className={`listener-page${embedded?" listener-embed":""}`} data-theme={profile?.profile?.theme||"ocean"}>{!embedded&&<div className="listener-logo-header"><SongbookBrand/></div>}
  <PlayingAt/>
+ {availableHolidays.length>0&&<section className="listener-holiday-notice" aria-label="Holiday music availability"><div className="holiday-notice-symbols" aria-hidden="true">{availableHolidays.map(holiday=><span key={holiday}>{holiday==='Christmas'?'🎄':'🎃'}</span>)}</div><div className="holiday-notice-message" role="status" aria-live="polite"><strong>{availableHolidays.length===1?`${availableHolidays[0]} music is available!`:'Halloween and Christmas music are available!'}</strong><p>{requestsOpen===false?'Requests are currently closed, but you can browse the holiday songs.':'Explore the holiday songs available for this performance.'}</p></div><div className="holiday-notice-actions">{availableHolidays.map(holiday=><button type="button" key={holiday} onClick={()=>browseHoliday(holiday)}>Browse {holiday} <span>({songs.filter(song=>song.set===holiday).length})</span></button>)}</div></section>}
+ <nav className="mobile-songbook-nav" aria-label="Songbook shortcuts"><a className="location-shortcut" href="#performance-location">Location</a><a href="#listener-catalog">Songs</a><a href="#listener-rewards">Rewards</a></nav>
  <div className="listener-top">
  <aside className="listener-status-panel listener-show-panel" aria-label="Show and request status">
  {nowPlaying&&<section className="now-playing-banner" role="status" aria-live="polite"><span className="playing-indicator" aria-hidden="true">♫</span><div><strong>Playing now</strong><p>♪ {nowPlaying.title} — {nowPlaying.artist} ♪</p></div></section>}
@@ -76,12 +83,14 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  {embedded&&!profile?.enabled?<aside className="embed-profile-link"><a href="/requests#my-profile" target="_blank" rel="noopener noreferrer"><span>Open your favorites, chibi rewards & private profile</span><ExternalLink size={14} aria-hidden="true"/></a><span>You can request songs here without an account.</span></aside>:<ListenerProfile data={profile} busy={profileBusy} onAction={profileAction} onPlaceSticker={placeSticker}/>}
  <SpecialRewards data={profile} busy={profileBusy} onAction={profileAction} onPlaceSticker={placeSticker}/>
  </aside></div>
+ <PersonalQueue refreshKey={success}/>
  {rewardNotice&&<div className="reward-notice" role="status"><span>✦ {rewardNotice}</span><button aria-label="Dismiss reward notification" onClick={()=>setRewardNotice("")}>×</button></div>}
- <section className="listener-catalog" data-sticker-anchor="catalog" aria-label="Request a song">
+ <section className="listener-catalog" id="listener-catalog" data-sticker-anchor="catalog" aria-label="Request a song">
+ {songs.some(s=>["Halloween","Christmas"].includes(s.set))&&<nav className="listener-holidays" aria-label="Holiday songs"><strong>Holiday songs</strong>{["Halloween","Christmas"].filter(h=>songs.some(s=>s.set===h)).map(holiday=><button type="button" key={holiday} aria-pressed={set===holiday} onClick={()=>{clearFilters();setSet(holiday);}}>{holiday} ({songs.filter(s=>s.set===holiday).length})</button>)}</nav>}
  <div className="search-filter-panel listener-search-panel">
   <div className="search-field"><Search size={20} aria-hidden="true"/><label htmlFor="listener-song-search" className="sr-only">Search songs</label><input ref={searchRef} id="listener-song-search" type="search" placeholder="Search title, artist, or set…" value={query} onChange={event=>setQuery(event.target.value)} autoComplete="off"/>{query?<button type="button" aria-label="Clear search" onClick={()=>{setQuery("");searchRef.current?.focus();}}><X size={16}/></button>:<kbd>/</kbd>}</div>
   <div className="filter-controls">
-   <label><span>Set</span><select aria-label="Filter by set" value={set} onChange={event=>setSet(event.target.value)}><option value="All">All sets</option>{setNames.map(name=><option key={name}>{name}</option>)}</select></label>
+   <label><span>Set</span><select aria-label="Filter by set" value={set} onChange={event=>setSet(event.target.value)}><option value="All">All sets</option>{setNames.filter(name=>songs.some(song=>song.set===name)).map(name=><option key={name}>{name}</option>)}</select></label>
    <label className="artist-filter"><span>Artist / source</span><select aria-label="Filter by artist or source" value={artist} onChange={event=>setArtist(event.target.value)}><option value="All">All artists &amp; sources</option>{artists.map(name=><option key={name}>{name}</option>)}</select></label>
    <label className="show-filter"><span>This show</span><select aria-label="Filter by played status" value={showFilter} onChange={event=>setShowFilter(event.target.value)}><option value="all">All songs</option><option value="unplayed">Not played</option><option value="played">Played</option></select></label>
    <label className="sort-filter"><span>Sort by</span><select aria-label="Sort songs" value={`${sort}-${direction}`} onChange={event=>{const [field,order]=event.target.value.split('-');setSort(field as SortField);setDirection(order as "asc"|"desc");}}><option value="title-asc">Title: A–Z</option><option value="title-desc">Title: Z–A</option><option value="artist-asc">Artist: A–Z</option><option value="artist-desc">Artist: Z–A</option><option value="set-asc">Set: A–Z</option><option value="set-desc">Set: Z–A</option></select></label>

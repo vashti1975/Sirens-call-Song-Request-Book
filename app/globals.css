@@ -789,3 +789,16 @@ body{background-color:var(--page);color:var(--text)}
 
 .performance-type{display:inline-block;margin:0 0 8px;padding:4px 10px;border:1px solid #8cddd0;border-radius:999px;background:#123f3d;color:#d4fff0;font-size:14px;font-weight:600;line-height:1.5}
 .performance-label-editor{display:grid;gap:7px;margin:14px 0;font-size:16px}.performance-label-editor select{min-height:44px;font-size:16px}
+
+.listener-holidays{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-bottom:1rem;padding:1rem;border:1px solid #74629a;border-radius:12px}.listener-holidays button{font-size:1rem;min-height:44px;padding:.6rem 1rem;border:1px solid #74629a;border-radius:8px;background:#211b35;color:#eee}.listener-holidays button[aria-pressed="true"]{border-color:#55d9c1;color:#8ff0dc}
+.personal-request-queue{width:100%;max-width:760px;margin:20px auto;padding:20px;border:1px solid var(--personal-border,#728bad77);border-radius:14px;background:linear-gradient(125deg,#1b3640,#20283d);color:#edf4ff}
+.personal-request-queue h2{font-size:20px;line-height:1.4;margin:6px 0 14px;color:#f1f6ff}.personal-request-queue ol{padding:0;margin:0;list-style:none;display:grid;gap:10px}
+.personal-request-queue li{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #89a1b644;border-radius:9px;background:#14213288;min-width:0}.personal-request-queue li>div{flex:1;min-width:0}
+.personal-queue-position{font-size:18px;font-weight:700;color:#bbebdf;min-width:34px}.personal-request-queue li strong{display:block;font-size:16px;overflow-wrap:anywhere}.personal-request-queue li p{font-size:14px;line-height:1.5;color:#c6d4e5;margin:4px 0 0}
+.personal-queue-estimate{font-size:14px;color:#c6efe2;font-weight:600;max-width:200px}.personal-request-queue .personal-queue-note{font-size:14px;line-height:1.6;margin:14px 0 0;color:#bdcde0}
+@media(max-width:700px){.personal-request-queue{padding:16px}.personal-request-queue li{flex-wrap:wrap;gap:8px}.personal-queue-estimate{flex-basis:100%;max-width:none;padding-left:42px}}
+
+.listener-holiday-notice{display:flex;align-items:center;gap:16px;width:100%;max-width:1100px;margin:16px auto 20px;padding:20px 22px;border:1px solid #87d6c5;border-radius:14px;background:linear-gradient(115deg,#16423f,#253249 70%,#382d4a);box-shadow:0 8px 28px #0003;color:#effbf7}
+.holiday-notice-symbols{display:flex;gap:4px;font-size:30px;flex-shrink:0}.holiday-notice-message{flex:1;min-width:0}.holiday-notice-message strong{display:block;font-size:19px;line-height:1.4;color:#d2ffed}.holiday-notice-message p{font-size:16px;line-height:1.5;color:#d1e4e3;margin:5px 0 0}
+.holiday-notice-actions{display:flex;gap:10px;flex-wrap:wrap}.holiday-notice-actions button{min-height:44px;padding:11px 15px;border:1px solid #b6eddf;border-radius:9px;background:#c3ece0;color:#123632;font-size:16px;font-weight:700;line-height:1.4}.holiday-notice-actions button:hover{background:#e0fff3}.holiday-notice-actions button span{font-weight:400}
+@media(max-width:700px){.listener-holiday-notice{flex-wrap:wrap;padding:16px;gap:12px}.holiday-notice-symbols{font-size:26px}.holiday-notice-message{flex-basis:calc(100% - 80px)}.holiday-notice-message strong{font-size:18px}.holiday-notice-actions{flex-basis:100%;width:100%}.holiday-notice-actions button{flex:1;white-space:normal}}

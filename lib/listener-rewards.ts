@@ -1,4 +1,6 @@
 import type {StickerPlacement} from './listener-stickers';
+import type {StickerBook} from './sticker-book';
+export const awardArtwork=(_milestone:number)=>"/default-chibi.png";
 export type ListenerAward = {id:string;title:string;milestone:number;kind:"chibi";artwork?:string;noteCost?:number};
 export const stickerCollectionThrough=100;
 const sayings = ["Your Amazing", "You Rock!", "Encore, Please!", "Music Magic!", "Request Royalty", "Keep Rocking!", "Perfect Harmony", "Crowd Favorite", "Born to Bard", "Songbook Superstar", "You Bring the Vibes", "Legendary Listener", "Turn It Up!", "Heart of the Music", "Standing Ovation", "Melody Maker", "Rock On!", "Music Is Your Magic", "The Encore Is Yours", "Songbook Legend"];
@@ -18,5 +20,7 @@ export type ListenerProfileData={
  songCounts:{songId:string;title:string;artist:string;requests:number;played:number}[];
  awards:ListenerAward[];
  ownedSpecialRewards?:string[];
+ availableSpecialRewards?:string[];
  collectionUnlocked?:boolean;
+ stickerBook?:StickerBook;
 };

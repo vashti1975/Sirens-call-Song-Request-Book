@@ -48,3 +48,11 @@ export const midiIgnoredFiles = sqliteTable("midibard_ignored_files", {
 export const midiConnectionRefresh = sqliteTable("midibard_connection_refresh", {
  id: text("id").primaryKey(), requestedAt: integer("requested_at").notNull(), confirmedAt: integer("confirmed_at"),
 });
+
+export const listenerStickerBooks=sqliteTable('listener_sticker_books',{
+ userId:text('user_id').primaryKey(),title:text('title').notNull().default('My sticker book'),
+ pages:text('pages').notNull().default('[]'),revision:integer('revision').notNull().default(0),updatedAt:integer('updated_at').notNull(),
+});
+export const midiCompanionHealth=sqliteTable('midibard_companion_health',{
+ id:text('id').primaryKey(),lastSeen:integer('last_seen').notNull(),
+});

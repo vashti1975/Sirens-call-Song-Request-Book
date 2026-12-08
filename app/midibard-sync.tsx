@@ -61,7 +61,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
      <li>Keep MidiBard 2 or MidiBard 2 Alpha enabled. Only run one companion on your lead bard. After updating, start a new song and check <code>/tramaticsync status</code> for the detected playback source. Your saved key stays the same.</li>
      <li>For first-time pairing, generate a connection key below and paste the command into game chat. Use Refresh connection for an existing connection.</li>
     </ol>
-    <p>For connection trouble, use <strong>Refresh connection</strong>. Your existing key, saved matches, ignored songs, and requests stay saved. This works with your current companion; no download is needed.</p>
+    <p>For connection trouble, use <strong>Refresh connection</strong> to return playback updates to your paired companion, including when API mode is interrupted. Your existing key, saved matches, ignored songs, and requests stay saved. This works with your current companion; no download is needed.</p>
     <div className="queue-actions">
      {state?.connection?.paired?<button className="primary-button" disabled={busy} onClick={()=>action({action:'refresh'})}>Refresh connection</button>:<button className="primary-button" disabled={busy||!state} onClick={()=>action({action:'pair'})}>Generate connection key</button>}
     </div>

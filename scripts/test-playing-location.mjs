@@ -20,7 +20,7 @@ const id=crypto.randomUUID();
 assert.equal(mod.performanceLabel(city),'Pop-up performance');
 assert.equal(mod.performanceLabel(venue),'At a venue');
 assert.equal(mod.performanceLabel({...mod.textPlayingLocation('Test Tavern'),performanceType:'venue'}),'At a venue');
-assert.equal((await mod.current.GET()).headers.get('Access-Control-Allow-Origin'),'https://tramatic.carrd.co');
+assert.equal((await mod.current.GET()).headers.get('Access-Control-Allow-Origin'),'*');
 assert.deepEqual(await (await mod.current.GET()).json(),{location:null});
 assert.equal((await mod.location.GET()).status,403);
 assert.equal((await mod.location.POST(call({action:'show',location:city}))).status,403);

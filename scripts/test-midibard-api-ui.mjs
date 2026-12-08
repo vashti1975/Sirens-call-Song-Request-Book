@@ -13,16 +13,19 @@ const hooks={
  useEffect(effect,deps){const i=cursor++,old=slots[i];if(!old||!deps||deps.some((v,j)=>v!==old.deps?.[j])){slots[i]={deps,cleanup:old?.cleanup};effects.push(()=>{slots[i].cleanup?.();slots[i].cleanup=effect();});}}
 };
 globalThis.UI_TEST_HOOKS=hooks;
-globalThis.sessionStorage={getItem:()=>JSON.stringify({url:'https://ui-test.trycloudflare.com',token:'fixture-token'}),setItem(){},removeItem(){}};
+let draft=JSON.stringify({url:'https://ui-test.trycloudflare.com',token:'fixture-token'});
+globalThis.sessionStorage={getItem:()=>draft,setItem(_key,value){draft=value;},removeItem(){draft=null;}};
 globalThis.setInterval=callback=>{timer=callback;return 1;};globalThis.clearInterval=()=>{timer=null;};
 const calls=[];
-let pendingStatus=null,failImport=false,failPlaylist=false,loadStarted='ensemble';
+let pendingStatus=null,failImport=false,failPlaylist=false,loadStarted='ensemble',statusFailure=null;
 const status={latestEventSequence:1,playback:{state:'idle',nowPlaying:null},controls:{canLoad:true}};
 const playlist={id:1,name:'octets',songs:[{songId:1,name:'Example',artist:'Artist',fileName:'example.mid',durationMs:180000,isValid:true}]};
 globalThis.fetch=async(_url,options)=>{
  if(!options)return Response.json({active:false});
  const {action}=JSON.parse(options.body);calls.push(action);
  if(action==='status'&&pendingStatus)return pendingStatus;
+ if(action==='status'&&statusFailure)return Response.json(statusFailure,{status:statusFailure.code?409:502});
+ if(action==='disconnect')return Response.json({ok:true});
  if(action==='status'||action==='connect')return Response.json(status);
  if(action==='playlists')return Response.json({playlists:[{id:1,name:'octets',songCount:221}]});
  if(action==='playlist')return failPlaylist?Response.json({error:'Playlist could not be read.'},{status:502}):Response.json(playlist);
@@ -73,7 +76,23 @@ try{
  assert(text().includes('Selected song started.'));
  loadStarted=null;button('Play selected song').props.onClick();await settle();
  assert(text().includes('Use Play / resume when ready.'));
- console.log('Passed: playlist selection waits for polling, retries retain errors, imports survive navigation, automatic work never starts music, and explicit play distinguishes Alpha ensemble/solo/loaded responses.');
+ const automaticPlayCount=calls.filter(action=>['play','load-song','ready-check'].includes(action)).length;
+ statusFailure={error:'Tunnel temporarily unavailable.'};timer();await settle();
+ assert(text().includes('Retrying automatically.'));
+ assert(!nodes(tree).some(node=>node.type==='button'&&label(node)==='Connect API'),'a brief interruption keeps the selected API connection');
+ statusFailure=null;timer();await settle();assert(text().includes('API connected'));assert(!text().includes('Tunnel temporarily unavailable.'));
+ statusFailure={error:'API updates have returned to your paired companion.',code:'API_INACTIVE'};timer();await settle();
+ assert(text().includes('API updates have returned to your paired companion.'));
+ assert.equal(button('Connect API').props.disabled,false);
+ assert.equal(JSON.parse(draft).token,'fixture-token','automatic fallback keeps the token in this tab');
+ const afterFallback=calls.length;if(timer)timer();await settle();assert.equal(calls.length,afterFallback,'fallback stops API polling and never silently reconnects');
+ statusFailure=null;button('Connect API').props.onClick();await settle();
+ button('Disconnect API').props.onClick();await settle();
+ assert.equal(JSON.parse(draft).token,'fixture-token','manual API stop keeps connection details too');
+ assert.equal(button('Connect API').props.disabled,false);
+ assert.equal(calls.filter(action=>['play','load-song','ready-check'].includes(action)).length,automaticPlayCount,'recovery and reconnection cannot start music');
+ button('Forget details').props.onClick();await settle();assert.equal(draft,null);assert.equal(button('Connect API').props.disabled,true);
+ console.log('Passed: playlist selection waits for polling, retries retain errors, imports survive navigation, automatic work never starts music, and explicit play distinguishes Alpha ensemble/solo/loaded responses; temporary failures retry, fallback stops polling, and saved details survive switching modes.');
 }finally{
  for(const slot of slots)slot?.cleanup?.();
  Object.assign(globalThis,saved);delete globalThis.UI_TEST_HOOKS;delete globalThis.sessionStorage;rmSync(dir,{recursive:true,force:true});
