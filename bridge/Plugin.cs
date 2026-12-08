@@ -26,6 +26,7 @@ public sealed class Plugin : IDalamudPlugin {
  readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(10)};
  readonly CancellationTokenSource stop=new();
  readonly PlaybackTracker tracker=new();
+ readonly ConnectionHeartbeat heartbeat=new();
  readonly HashSet<string> announced=new();
  readonly string configPath;
  string remoteEventId="";
@@ -53,7 +54,7 @@ public sealed class Plugin : IDalamudPlugin {
  void Baseline(){try{var snapshot=Playback();tracker.Baseline(snapshot?.Playing==true?snapshot.Playback:null);}catch{playbackSource="Playback interface could not be read.";tracker.Baseline(null);}}
  void Command(string command,string args){
   args=args.Trim();
-  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.5] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
+  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.6] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
   if(args=="announcements on"||args=="announcements off"){announcements=args.EndsWith(" on");Save();chat.Print("["+DisplayName+"] Say announcements "+(announcements?"on.":"off."));return;}
   if(args=="disconnect"){token="";File.Delete(configPath);Baseline();status="Disconnected.";chat.Print("["+DisplayName+"] "+status);return;}
 #if TRAMATIC_COMPANION
@@ -70,11 +71,12 @@ public sealed class Plugin : IDalamudPlugin {
   try{
    var snapshot=Playback();
    var update=tracker.Observe(snapshot?.Playback,snapshot?.Playing==true,snapshot?.Seconds,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-   if(snapshot==null&&update==null){status="Waiting for MidiBard 2. Enable MidiBard 2 or MidiBard 2 Alpha.";return;}
+   if(snapshot==null&&update==null)status="Waiting for MidiBard 2. Enable MidiBard 2 or MidiBard 2 Alpha.";
    if(update!=null){if(update.Playing&&remoteEventId!=update.EventId)update=update with{Action="start"};_=Send(update);}
+   else if(heartbeat.Due(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))_=Send(null,true);
   }catch{status="Unable to read MidiBard 2 playback. Use "+CommandName+" status after reloading both plugins.";}
  }
- async Task Send(PlaybackUpdate? update){
+ async Task Send(PlaybackUpdate? update,bool keepalive=false){
   busy=true;var activeToken=token;
   try{
    if(update==null||update.Action=="start"){
@@ -82,13 +84,15 @@ public sealed class Plugin : IDalamudPlugin {
     using var response=await http.SendAsync(get,stop.Token);
     if(!response.IsSuccessStatusCode){status=response.StatusCode==System.Net.HttpStatusCode.Unauthorized?"The saved key was not accepted. Check the connection in your songbook.":"Songbook unavailable. Your key is kept; use Refresh connection and try the next song.";return;}
     using var data=JsonDocument.Parse(await response.Content.ReadAsStringAsync(stop.Token));
-    if(update==null){status="Connected. Waiting for the next song to start.";return;}
+    heartbeat.Contact(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    if(update==null){if(!keepalive)status="Connected. Waiting for the next song to start.";return;}
     eventShowId=data.RootElement.GetProperty("showId").GetString()??"";
    }
    using var request=new HttpRequestMessage(HttpMethod.Post,Endpoint){Content=JsonContent.Create(new{action=update.Action,file=update.File,eventId=update.EventId,showId=eventShowId,playing=update.Playing,startedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()})};
    request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",activeToken);
    using var posted=await http.SendAsync(request,stop.Token);
    if(!posted.IsSuccessStatusCode){status="Song update failed or show changed. Start the next song, or check your connection.";return;}
+   heartbeat.Contact(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
    using var result=JsonDocument.Parse(await posted.Content.ReadAsStringAsync(stop.Token));
    if(token==activeToken)remoteEventId=update.EventId;
    var matched=result.RootElement.GetProperty("matched").GetBoolean();

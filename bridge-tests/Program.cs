@@ -1,5 +1,10 @@
 using SongbookSync;
 MidiBardReaderTests.Run();
+var keepalive=new ConnectionHeartbeat();
+if(!keepalive.Due(0)||keepalive.Due(2000)||!keepalive.Due(10000))throw new Exception("Idle keepalive must be bounded to ten seconds");
+keepalive.Contact(16000);
+if(keepalive.Due(20000)||!keepalive.Due(26000))throw new Exception("Playback contact must postpone redundant keepalive requests");
+Console.WriteLine("Passed: bounded idle heartbeat and suppression after successful playback contact; heartbeat never observes or controls playback.");
 var internalName=PlaybackDetails.FileName(new InternalPlayback());
 if(internalName!="My Song.mid")throw new Exception("Internal MIDI filename was not detected: "+internalName);
 if(PlaybackDetails.FileName(new DisplayOnly())!="Fallback song")throw new Exception("Display name fallback failed");
