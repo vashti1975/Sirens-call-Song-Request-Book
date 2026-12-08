@@ -1,0 +1,19 @@
+{
+  "upstream_repository": "zunetrix/MidiBard2",
+  "checked_tag": "v1.15.0.184",
+  "checked_commit": "4eebe4ef8bdc9c95e96f70ccaf22e5301149ef8a",
+  "checked_on": "2026-12-08",
+  "previous_reviewed_commit": "2601730974804fb1e643a88d3b59fcdb8ee95e1d",
+  "companion_version": "1.3.6",
+  "result": "Source review found no breaking changes to the consumed HTTP API or playback discovery. Existing companion release retained. Automated regressions recorded in docs/AUTOMATIC-UPDATES.md; live FFXIV validation remains required.",
+  "files": {
+    "Midibard/Commands/PluginCommandManager.cs": "a3d3184caa0a6a5b5480549a8a419d82528822f0",
+    "Midibard/Commands/Subcommands/PlaybackCommands.cs": "1e7ae1b1eba718524850b365422bc144cb59750d",
+    "Midibard/Control/MidiControl/PlaybackInstance/BardPlayback.cs": "a45bdd4dd776c8cbf648969352544fff49c34e48",
+    "Midibard/Control/MidiControl/PlaybackSession.cs": "add865393f0c1dbd570e196c83befc0dc994b55a",
+    "Midibard/RemoteControl/RemoteControlContracts.cs": "7e3b8c07532f3bbdc7c8677232dbd9e5b3ca25b8",
+    "Midibard/RemoteControl/RemoteControlEndpoint.cs": "19e173a586264e7bc1d4b28fe34a287ac2eb6dae",
+    "Midibard/RemoteControl/RemoteControlServer.cs": "a99c03a17614e1876b70b34c66ce483ecb8a6d7c",
+    "Midibard/RemoteControl/RemoteControlService.cs": "422d19d8c620d653fa1681083c0b8dfcf0980e3e"
+  }
+}
