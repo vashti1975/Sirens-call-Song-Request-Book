@@ -17,14 +17,13 @@ import OwnerPlayingLocation from "./owner-playing-location";
 import {formatDuration,parseDuration} from "../lib/durations";
 import type {ShowBudget} from "../lib/show-budget";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Focus, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
 import { compare, findSongs, setNames, type Song, type SortField } from "../lib/songs";
 
 import { holidays, musicSections, type MusicSection, type HolidaySettings } from "../lib/holiday-types";
 type QueueRequest = {id:string;songId:string;createdAt:number;requesterName?:string|null;song?:Song};
 const colors: Record<string, string> = { Anime: "sky", Disney: "gold", "Final Fantasy": "violet", Game: "teal", Movies: "blue", "Rock/Metal": "sand", "Pop/Soft Rock": "violet", Country: "gold", Halloween: "violet", Christmas: "teal" };
 const favoriteKey = "songbook-updated-songbook-favorites-v1";
-const stageKey = "songbook-songbook-stage-v1";
 function SetTag({ name }: { name: string }) { return <span className={`set-tag ${colors[name]}`}><span />{name}</span>; }
 
 function RequestStamp({times}: {times: number[]}) {
@@ -189,7 +188,6 @@ export default function Home() {
   const [direction, setDirection] = useState<"asc" | "desc">("asc");
   const [favorites, setFavorites] = useState<string[]>([]);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [stage, setStage] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [storageWarning, setStorageWarning] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -206,15 +204,14 @@ export default function Home() {
     try {
       const saved = JSON.parse(localStorage.getItem(favoriteKey) || "[]");
       if (Array.isArray(saved)) setFavorites(saved.filter(id => typeof id === "string"));
-      setStage(localStorage.getItem(stageKey) === "true");
     } catch { setStorageWarning(true); }
     setLoaded(true);
   }, []);
   useEffect(() => {
     if (!loaded) return;
-    try { localStorage.setItem(favoriteKey, JSON.stringify(favorites)); localStorage.setItem(stageKey, String(stage)); }
+    try { localStorage.setItem(favoriteKey, JSON.stringify(favorites)); }
     catch { setStorageWarning(true); }
-  }, [favorites, stage, loaded]);
+  }, [favorites, loaded]);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
@@ -222,7 +219,6 @@ export default function Home() {
       if (event.metaKey || event.ctrlKey || event.altKey || helpRef.current?.open) return;
       if (event.key === "/" && !typing) { event.preventDefault(); openTools("songs"); requestAnimationFrame(()=>searchRef.current?.focus()); }
       if (event.key === "Escape") { setQuery(""); searchRef.current?.blur(); }
-      if (event.key.toLowerCase() === "p" && !typing) setStage(value => !value);
       if (!typing && currentIndex >= 0 && event.key === "ArrowRight" && currentIndex < visible.length - 1) { event.preventDefault(); setCurrentId(visible[currentIndex + 1].id); }
       if (!typing && currentIndex > 0 && event.key === "ArrowLeft") { event.preventDefault(); setCurrentId(visible[currentIndex - 1].id); }
     }
@@ -234,10 +230,10 @@ export default function Home() {
   function columnSort(field: SortField) { if (sort === field) setDirection(value => value === "asc" ? "desc" : "asc"); else { setSort(field); setDirection("asc"); } }
   function sortIcon(field: SortField) { return sort === field ? direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} /> : <ArrowUpDown size={13} />; }
 
-  return <div className={`songbook owner-dashboard ${stage ? "stage-view" : ""} ${current ? "has-current" : ""}`}>
+  return <div className={`songbook owner-dashboard ${current ? "has-current" : ""}`}>
     <button className="skip-link" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>Skip to songs</button>
     <div className="main-shell">
-      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><a className="request-link" href="/requests" target="_blank" rel="noreferrer">Open listener page</a><button className={`stage-toggle ${stage ? "enabled" : ""}`} onClick={() => setStage(value => !value)} aria-pressed={stage}><Focus size={16}/><span>{stage ? "Exit performance view" : "Performance view"}</span></button></div></header>
+      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><a className="request-link" href="/requests" target="_blank" rel="noreferrer">Open listener page</a></div></header>
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
         <OwnerPlayingLocation/>
@@ -245,7 +241,6 @@ export default function Home() {
         {message&&!editor&&<p className="feedback" role="status">{message}</p>}
         <section id="request-queue" className="request-queue" aria-labelledby="queue-title">
           <div className="queue-heading"><div><div className="section-overline">OWNER · LIVE REQUESTS</div><h2 id="queue-title">Request list <span>{queue.length}</span></h2><p>Oldest first{queueUpdated&&` · Updated ${queueUpdated}`}</p></div><div className="queue-actions"><button className="edit-button" onClick={refreshCatalog}>Refresh now</button></div></div>
-          <OwnerConnectionStatus status={connectionStatus} stale={connectionStale} onSetup={()=>openTools("setup")}/>
           <div className="owner-request-controls" role="group" aria-label="Request settings">
           <div className={`request-gate ${requestsOpen===false?"is-closed":"is-open"}`} title="Open or close incoming song requests. Waiting requests stay in your list.">
             <div role="status" aria-live="polite"><strong>{requestsOpen===null?"Requests…":requestsOpen?"Requests open":"Requests closed"}</strong></div>
@@ -263,7 +258,6 @@ export default function Home() {
             <button type="button" className="edit-button" role="switch" aria-label="Limit show to one hour" aria-checked={showBudget?.enabled===true} disabled={!showBudget||queueBusy} onClick={toggleHourLimit}><Clock3 size={14}/>1-hour limit: {showBudget?.enabled?"On":"Off"}</button>
             <button type="button" className="edit-button" role="switch" aria-label="Include requester names in say announcements" aria-checked={includeRequesterNames===true} disabled={includeRequesterNames===null||nameSettingBusy||queueBusy} onClick={toggleRequesterNames}>Names in /s: {nameSettingBusy?"Saving…":includeRequesterNames===null?"Loading…":includeRequesterNames?"On":"Off"}</button>
             <button type="button" className="edit-button" disabled={queueBusy} onClick={()=>setResetShow(true)}>Start new show</button>
-            <button type="button" className="edit-button" role="switch" aria-label="Use performance view" aria-checked={stage} onClick={()=>setStage(value=>!value)}><Focus size={14}/>Performance view: {stage?'On':'Off'}</button>
           </div>
           {showBudget&&<SongTimings known={showBudget.knownSongs} total={songs.length} onChange={refreshCatalog}/>}
           {showBudget?.enabled&&<div className="show-time-summary" role="status"><p><strong>{formatDuration(showBudget.totalSeconds)} / 60:00</strong> · {formatDuration(showBudget.playedSeconds)} played + {formatDuration(showBudget.queuedSeconds)} waiting · {formatDuration(showBudget.remainingSeconds)} free</p>{!!(showBudget.unknownPlayed||showBudget.unknownQueued)&&<p>Requests are paused: {showBudget.unknownPlayed} played and {showBudget.unknownQueued} waiting songs need a length or a MidiBard match.</p>}{showBudget.totalSeconds>3600&&<p>Over the hour by {formatDuration(showBudget.totalSeconds-3600)}. New requests are blocked; your waiting list is kept.</p>}<small>Includes non-requested music. Start a new show to reset the total.</small></div>}
@@ -280,6 +274,7 @@ export default function Home() {
           <button aria-pressed={ownerView==="setup"} aria-controls="owner-panel-setup owner-connection-settings" onClick={()=>setOwnerView("setup")}><Settings2 size={18}/><span>Setup</span>{setupCount>0&&<b title="Songs waiting for a match">{setupCount}</b>}</button>
           <button aria-pressed={ownerView==="comments"} aria-controls="owner-panel-comments" onClick={()=>setOwnerView("comments")}><MessageSquare size={18}/><span>Comments</span>{feedbackCount>0&&<b>{feedbackCount}</b>}</button>
         </nav>
+        {ownerView==="setup"&&<OwnerConnectionStatus status={connectionStatus} stale={connectionStale} onSetup={()=>openTools("setup")}/>}
         <MidiBardSync songs={songs} onChange={refreshCatalog} ownerView={ownerView} onOpenSetup={()=>setOwnerView("setup")} onAttentionChange={setSetupCount}/>
         <section id="owner-panel-setup" className="owner-panel owner-settings" aria-label="Show settings" hidden={ownerView!=="setup"}>
           <OwnerAppearance/>
@@ -337,6 +332,6 @@ export default function Home() {
     {confirmPlayed&&<Modal label="confirm-played-title" onClose={()=>{if(!queueBusy)setConfirmPlayed(null);}}><h2 id="confirm-played-title">Mark as played?</h2><p><strong>{"entry" in confirmPlayed?confirmPlayed.entry.song?.title||"Song request":confirmPlayed.song.title}</strong></p>{"entry" in confirmPlayed&&confirmPlayed.entry.requesterName&&<p className="queue-requester">Requested by <strong>{confirmPlayed.entry.requesterName}</strong></p>}<p>{"entry" in confirmPlayed?"Confirm this request has been played and remove it from the waiting list.":"Confirm this song has been played. This also clears its waiting requests."}</p><p>Choose Keep waiting if it hasn’t been played yet.</p>{queueError&&<p role="alert">{queueError}</p>}<div className="editor-actions"><button autoFocus disabled={queueBusy} onClick={()=>setConfirmPlayed(null)}>Keep waiting</button><button className="primary-button" disabled={queueBusy} onClick={()=>{"entry" in confirmPlayed?void finishRequest(confirmPlayed.entry):void markSongPlayed(confirmPlayed.song);}}>{queueBusy?"Saving…":"Confirm played"}</button></div></Modal>}
     {confirmTotalsReset&&<Modal label="reset-totals-title" onClose={()=>{if(!queueBusy)setConfirmTotalsReset(false);}}><h2 id="reset-totals-title">Reset request totals?</h2><p>Are you sure you want to reset the request count for <strong>every song</strong> and the overall request total to <strong>zero</strong>?</p><p>Your waiting requests, played labels and one-hour show total will stay as they are.</p>{totalsResetError&&<p role="alert">{totalsResetError}</p>}<div className="editor-actions"><button type="button" autoFocus disabled={queueBusy} onClick={()=>setConfirmTotalsReset(false)}>Cancel</button><button type="button" className="primary-button confirm-totals-button" disabled={queueBusy} onClick={resetAllRequestTotals}>{queueBusy?"Resetting…":"Yes, reset totals"}</button></div></Modal>}
     {resetShow&&<Modal label="reset-show-title" onClose={()=>{if(!queueBusy)setResetShow(false);}}><h2 id="reset-show-title">Start a new show?</h2><p>Clear all Requested and Played labels on the listener page and empty the current request list. Your lifetime request totals stay saved. The one-hour total resets to zero.</p><p>Use this at the start of each show. Previous show requests will leave the active list.</p>{queueError&&<p role="alert">{queueError}</p>}<div className="editor-actions"><button disabled={queueBusy} onClick={()=>setResetShow(false)}>Cancel</button><button className="primary-button" disabled={queueBusy} onClick={startNewShow}>{queueBusy?"Resetting…":"Start new show"}</button></div></Modal>}
-    {editor && <Modal label={confirmRemoval?"remove-song-title":"editor-title"} onClose={()=>{if(!saving){if(confirmRemoval){setConfirmRemoval(null);setMessage("");}else setEditor(null);}}}>{confirmRemoval?<><h2 id="remove-song-title">Remove song?</h2><p>Are you sure you want to remove this song?</p><p><strong>{confirmRemoval.title}</strong><br/>{confirmRemoval.artist} · {confirmRemoval.set}</p><p>This removes this entry from your songbook, the listener catalog and the waiting request list. Other copies of the song stay in your list.</p><p>Past request totals, earned rewards and time already played stay saved. You can add the song again later.</p>{message&&<p role="alert">{message}</p>}<div className="editor-actions"><button type="button" autoFocus disabled={saving} onClick={()=>{setConfirmRemoval(null);setMessage("");}}>Cancel</button><button type="button" className="primary-button confirm-remove-button" disabled={saving} onClick={removeSong}>{saving?"Removing…":"Yes, remove song"}</button></div></>:<><h2 id="editor-title">{editor.id?"Edit song":"Add a song"}</h2><p>Songs appear to listeners only while their music section is turned on.</p><form onSubmit={saveSong}><label>Song title<input required maxLength={200} autoFocus value={editor.title||""} onChange={e=>setEditor({...editor,title:e.target.value})}/></label><label>Artist / source<input required maxLength={200} value={editor.artist||""} onChange={e=>setEditor({...editor,artist:e.target.value})}/></label><label>Set<select value={editor.set} onChange={e=>setEditor({...editor,set:e.target.value as Song["set"]})}>{setNames.map(n=><option key={n}>{n}</option>)}</select></label><label>Song length (minutes:seconds)<input inputMode="text" placeholder="3:45" value={durationInput} onChange={e=>setDurationInput(e.target.value)} maxLength={7}/><small>Use your MIDI arrangement’s length. Leave blank if unknown.</small></label><label>Notes <small>(visible to listeners)</small><textarea maxLength={500} value={editor.note||""} onChange={e=>setEditor({...editor,note:e.target.value})}/></label>{message&&<p role="alert">{message}</p>}<div className="editor-actions">{editor.id&&<button type="button" className="editor-remove-button" disabled={saving||queueBusy} onClick={()=>{const song=songs.find(s=>s.id===editor.id);if(song){setMessage("");setConfirmRemoval(song);}}}>Remove song</button>}<button type="button" disabled={saving} onClick={()=>setEditor(null)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":"Save song"}</button></div></form></>}</Modal>}<dialog ref={helpRef} className="shortcuts-dialog"><div className="dialog-header"><div className="eyebrow">AT YOUR FINGERTIPS</div><button aria-label="Close keyboard shortcuts" onClick={() => helpRef.current?.close()}><X size={20} /></button></div><h2>Keep the music moving.</h2><p>A few shortcuts for your next performance.</p><dl><div><dt>Search the songbook</dt><dd><kbd>/</kbd></dd></div><div><dt>Clear search</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Toggle performance view</dt><dd><kbd>P</kbd></dd></div><div><dt>Previous / next focused song</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div></dl><small>Favorites and view preferences are saved in this browser.</small></dialog>
+    {editor && <Modal label={confirmRemoval?"remove-song-title":"editor-title"} onClose={()=>{if(!saving){if(confirmRemoval){setConfirmRemoval(null);setMessage("");}else setEditor(null);}}}>{confirmRemoval?<><h2 id="remove-song-title">Remove song?</h2><p>Are you sure you want to remove this song?</p><p><strong>{confirmRemoval.title}</strong><br/>{confirmRemoval.artist} · {confirmRemoval.set}</p><p>This removes this entry from your songbook, the listener catalog and the waiting request list. Other copies of the song stay in your list.</p><p>Past request totals, earned rewards and time already played stay saved. You can add the song again later.</p>{message&&<p role="alert">{message}</p>}<div className="editor-actions"><button type="button" autoFocus disabled={saving} onClick={()=>{setConfirmRemoval(null);setMessage("");}}>Cancel</button><button type="button" className="primary-button confirm-remove-button" disabled={saving} onClick={removeSong}>{saving?"Removing…":"Yes, remove song"}</button></div></>:<><h2 id="editor-title">{editor.id?"Edit song":"Add a song"}</h2><p>Songs appear to listeners only while their music section is turned on.</p><form onSubmit={saveSong}><label>Song title<input required maxLength={200} autoFocus value={editor.title||""} onChange={e=>setEditor({...editor,title:e.target.value})}/></label><label>Artist / source<input required maxLength={200} value={editor.artist||""} onChange={e=>setEditor({...editor,artist:e.target.value})}/></label><label>Set<select value={editor.set} onChange={e=>setEditor({...editor,set:e.target.value as Song["set"]})}>{setNames.map(n=><option key={n}>{n}</option>)}</select></label><label>Song length (minutes:seconds)<input inputMode="text" placeholder="3:45" value={durationInput} onChange={e=>setDurationInput(e.target.value)} maxLength={7}/><small>Use your MIDI arrangement’s length. Leave blank if unknown.</small></label><label>Notes <small>(visible to listeners)</small><textarea maxLength={500} value={editor.note||""} onChange={e=>setEditor({...editor,note:e.target.value})}/></label>{message&&<p role="alert">{message}</p>}<div className="editor-actions">{editor.id&&<button type="button" className="editor-remove-button" disabled={saving||queueBusy} onClick={()=>{const song=songs.find(s=>s.id===editor.id);if(song){setMessage("");setConfirmRemoval(song);}}}>Remove song</button>}<button type="button" disabled={saving} onClick={()=>setEditor(null)}>Cancel</button><button className="primary-button" disabled={saving}>{saving?"Saving…":"Save song"}</button></div></form></>}</Modal>}<dialog ref={helpRef} className="shortcuts-dialog"><div className="dialog-header"><div className="eyebrow">AT YOUR FINGERTIPS</div><button aria-label="Close keyboard shortcuts" onClick={() => helpRef.current?.close()}><X size={20} /></button></div><h2>Keep the music moving.</h2><p>A few shortcuts for your next performance.</p><dl><div><dt>Search the songbook</dt><dd><kbd>/</kbd></dd></div><div><dt>Clear search</dt><dd><kbd>Esc</kbd></dd></div><div><dt>Previous / next focused song</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div></dl><small>Favorites and view preferences are saved in this browser.</small></dialog>
   </div>;
 }
