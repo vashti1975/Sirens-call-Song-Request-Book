@@ -42,3 +42,5 @@ The Tramatic-hosted site now refreshes the listener profile immediately when its
 ## Mobile transfer approval — December 16, 2026
 
 The hosted Tramatic transfer page now sends the signed, expiring proof directly to the Tramatic account service after the listener approves. The service checks the active Discord reference and original snapshot eligibility. The original manual code remains available on failure. This hosted integration is excluded from the generic starter. Transfer tests, TypeScript and the hosted build passed. No companion or database migration changed.
+
+The hosted transfer page now explains missing original profiles and offers account switching. Anonymous visitors see a sign-in step. Transfer authorization remains enforced. Hosted build, type checks and transfer tests passed. This hosted-only change does not affect the generic starter or companion.
