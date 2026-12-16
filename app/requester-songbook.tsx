@@ -16,6 +16,7 @@ import SpecialRewards from "./special-rewards";
 import ListenerPageStickers from "./listener-page-stickers";
 import ListenerMusicBackground from "./listener-music-background";
 import ListenerFeedbackForm from "./listener-feedback-form";
+import {matchesRockGenre,type RockGenre} from "../lib/listener-genres";
 import {formatDuration} from "../lib/durations";
 import type {PublicBudget} from "../lib/show-budget";
 import {holidays,type Holiday,type HolidaySettings} from "../lib/holiday-types";
@@ -51,7 +52,7 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  const [nextSongId,setNextSongId]=useState<string|null>(null);
  const [requestsOpen,setRequestsOpen]=useState<boolean|null>(null);
  const [showLimit,setShowLimit]=useState<PublicBudget|null>(null);
- const [query,setQuery]=useState("");const [set,setSet]=useState("All");
+ const [query,setQuery]=useState("");const [set,setSet]=useState("All");const [genre,setGenre]=useState<RockGenre|null>(null);
  const [artist,setArtist]=useState("All"),[showFilter,setShowFilter]=useState("all");
  const [sort,setSort]=useState<SortField>("title"),[direction,setDirection]=useState<"asc"|"desc">("asc");
  const searchRef=useRef<HTMLInputElement>(null);
@@ -76,11 +77,11 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  const canRequest=(song:Song)=>requestsOpen===true&&songs.some(s=>s.id===song.id)&&(!showLimit?.enabled||showLimit.fit[song.id]==='ok');
  const requestLabel=(song:Song)=>requestsOpen===null?'Checking…':!requestsOpen?'Requests closed':!showLimit?.enabled||showLimit.fit[song.id]==='ok'?'Request':showLimit.fit[song.id]==='length-needed'?'Length needed':'Show full';
  const artists=useMemo(()=>[...new Set(songs.map(song=>song.artist))].sort(compare),[songs]);
- const visible=useMemo(()=>findSongs({query,set,artist,sort,direction},songs).filter(s=>(!onlyFavorites||!profile?.enabled||profile.favorites.includes(s.id))&&(showFilter==='all'||(showFilter==='played'?!!statuses[s.id]?.played:!statuses[s.id]?.played))),[songs,query,set,artist,sort,direction,showFilter,statuses,onlyFavorites,profile?.enabled,profile?.favorites]);
- const filtered=!!query||set!=="All"||artist!=="All"||showFilter!=="all"||onlyFavorites;
- function clearFilters(){setQuery("");setSet("All");setArtist("All");setShowFilter("all");setOnlyFavorites(false);}
+ const visible=useMemo(()=>findSongs({query,set,artist,sort,direction},songs).filter(s=>matchesRockGenre(s,genre)&&(!onlyFavorites||!profile?.enabled||profile.favorites.includes(s.id))&&(showFilter==='all'||(showFilter==='played'?!!statuses[s.id]?.played:!statuses[s.id]?.played))),[songs,query,set,genre,artist,sort,direction,showFilter,statuses,onlyFavorites,profile?.enabled,profile?.favorites]);
+ const filtered=!!query||!!genre||set!=="All"||artist!=="All"||showFilter!=="all"||onlyFavorites;
+ function clearFilters(){setQuery("");setGenre(null);setSet("All");setArtist("All");setShowFilter("all");setOnlyFavorites(false);}
  const availableHolidays=holidays.filter(holiday=>holidayAvailability?.[holiday]&&songs.some(song=>song.set===holiday));
- function browseHoliday(holiday:Holiday){clearFilters();setSet(holiday);document.getElementById("listener-catalog")?.scrollIntoView({block:"start"});}
+ function browseHoliday(holiday:Holiday){clearFilters();setGenre(null);setSet(holiday);document.getElementById("listener-catalog")?.scrollIntoView({block:"start"});}
  async function submit(){if(!selected||busy||!canRequest(selected))return;setBusy(true);setError("");try{const r=await fetch("/api/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({songId:selected.id,id:requestId,requesterName:requesterName.trim(),embedded})});const d=await r.json() as {error?:string;code?:string};if(d.code==="REQUESTS_CLOSED")setRequestsOpen(false);if(!r.ok)throw new Error(d.error||"Couldn’t send request. Try again.");setSuccess(`Your request for “${selected.title}” has been sent to Songbook!`);setSelected(null);await Promise.all([load(true),loadProfile(true)]);}catch(e){setError(e instanceof Error?e.message:"Unable to send request");}finally{setBusy(false);}}
  return <main ref={pageRef} className={`listener-page${embedded?" listener-embed":""}`} data-theme={profile?.profile?.theme||"ocean"} data-performance={lite?"lite":"full"}>{!embedded&&<div className="listener-logo-header"><SongbookBrand/></div>}
  <nav className="listener-main-tabs" aria-label="Listener songbook">
@@ -113,11 +114,11 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  {songs.some(s=>["Halloween","Christmas"].includes(s.set))&&<nav className="listener-holidays" aria-label="Holiday songs"><strong>Holiday songs</strong>{["Halloween","Christmas"].filter(h=>songs.some(s=>s.set===h)).map(holiday=><button type="button" key={holiday} aria-pressed={set===holiday} onClick={()=>{clearFilters();setSet(holiday);}}>{holiday} ({songs.filter(s=>s.set===holiday).length})</button>)}</nav>}
  <div className="search-filter-panel listener-search-panel">
   <nav className="quick-genres" aria-label="Quick song categories">
-   {["All","Rock/Metal","Anime","Final Fantasy","Disney","Game","Movies","Pop/Soft Rock","Country"].filter(name=>name==="All"||songs.some(song=>song.set===name)).map(name=><button key={name} type="button" aria-pressed={set===name} onClick={()=>{setSet(name);setArtist("All");setShowFilter("all");setOnlyFavorites(false);}}>{name==="All"?"All songs":name}</button>)}
+   {["All","Rock","Metal","Anime","Final Fantasy","Disney","Game","Movies","Pop/Soft Rock","Country"].filter(name=>name==="All"||songs.some(song=>name==="Rock"||name==="Metal"?matchesRockGenre(song,name):song.set===name)).map(name=><button key={name} type="button" aria-pressed={name==="Rock"||name==="Metal"?genre===name:set===name&&!genre} onClick={()=>{setGenre(name==="Rock"||name==="Metal"?name:null);setSet(name==="Rock"||name==="Metal"?"Rock/Metal":name);setArtist("All");setShowFilter("all");setOnlyFavorites(false);}}>{name==="All"?"All songs":name}</button>)}
   </nav>
   <details className="extra-song-filters"><summary>More filters &amp; sorting</summary>
   <div className="filter-controls">
-   <label><span>Set</span><select aria-label="Filter by set" value={set} onChange={event=>setSet(event.target.value)}><option value="All">All sets</option>{setNames.filter(name=>songs.some(song=>song.set===name)).map(name=><option key={name}>{name}</option>)}</select></label>
+   <label><span>Set</span><select aria-label="Filter by set" value={set} onChange={event=>{setGenre(null);setSet(event.target.value);}}><option value="All">All sets</option>{setNames.filter(name=>songs.some(song=>song.set===name)).map(name=><option key={name}>{name}</option>)}</select></label>
    <label className="artist-filter"><span>Artist / source</span><select aria-label="Filter by artist or source" value={artist} onChange={event=>setArtist(event.target.value)}><option value="All">All artists &amp; sources</option>{artists.map(name=><option key={name}>{name}</option>)}</select></label>
    <label className="show-filter"><span>This show</span><select aria-label="Filter by played status" value={showFilter} onChange={event=>setShowFilter(event.target.value)}><option value="all">All songs</option><option value="unplayed">Not played</option><option value="played">Played</option></select></label>
    <label className="sort-filter"><span>Sort by</span><select aria-label="Sort songs" value={`${sort}-${direction}`} onChange={event=>{const [field,order]=event.target.value.split('-');setSort(field as SortField);setDirection(order as "asc"|"desc");}}><option value="title-asc">Title: A–Z</option><option value="title-desc">Title: Z–A</option><option value="artist-asc">Artist: A–Z</option><option value="artist-desc">Artist: Z–A</option><option value="set-asc">Set: A–Z</option><option value="set-desc">Set: Z–A</option></select></label>

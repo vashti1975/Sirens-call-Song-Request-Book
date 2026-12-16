@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {matchesRockGenre} from "../lib/listener-genres.ts";
+const song=(artist,set="Rock/Metal")=>({id:"test",title:"Example",artist,set});
+assert.equal(matchesRockGenre(song("Metallica"),"Metal"),true);
+assert.equal(matchesRockGenre(song("  BLACK SABBATH  "),"Metal"),true);
+assert.equal(matchesRockGenre(song("Queen"),"Rock"),true);
+assert.equal(matchesRockGenre(song("Metallica"),"Rock"),false);
+assert.equal(matchesRockGenre(song("Metallica","Anime"),"Metal"),false);
+assert.equal(matchesRockGenre(song("Unknown","Anime"),null),true);
+console.log("PASS: listener rock and metal shortcuts respect catalog sets.");
