@@ -34,3 +34,7 @@ Reviewed upstream `v1.15.0.184`, commit `4eebe4ef8bdc9c95e96f70ccaf22e5301149ef8
 The complete GitHub starter web/database regression suite passed on December 8, including no automatic playback, authorization, duration imports, API/companion failover, duplicate announcement protection and private backups. These are source/automated checks, not a live FFXIV certification. Companion v1.3.6 is retained; no binary changes are needed for this upstream diff.
 
 Published plugin updates become available in Dalamud's custom repository. Installing/updating and verifying playback on the gaming PC still require the user's Dalamud session; the scheduled task does not silently control that computer.
+
+## Hosted listener sign-in refresh — December 16, 2026
+
+The Tramatic-hosted site now refreshes the listener profile immediately when its Discord bridge verifies a session. An expired or invalid bridge token cannot fall back to a different platform identity. The generic starter uses platform sign-in and does not include the Tramatic Discord bridge, so the hosted-only implementation stays out of this starter. No companion protocol or database migration changed. Hosted listener, sticker-book, Discord identity and TypeScript checks passed.
