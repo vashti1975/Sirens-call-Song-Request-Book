@@ -38,3 +38,7 @@ Published plugin updates become available in Dalamud's custom repository. Instal
 ## Hosted listener sign-in refresh — December 16, 2026
 
 The Tramatic-hosted site now refreshes the listener profile immediately when its Discord bridge verifies a session. An expired or invalid bridge token cannot fall back to a different platform identity. The generic starter uses platform sign-in and does not include the Tramatic Discord bridge, so the hosted-only implementation stays out of this starter. No companion protocol or database migration changed. Hosted listener, sticker-book, Discord identity and TypeScript checks passed.
+
+## Mobile transfer approval — December 16, 2026
+
+The hosted Tramatic transfer page now sends the signed, expiring proof directly to the Tramatic account service after the listener approves. The service checks the active Discord reference and original snapshot eligibility. The original manual code remains available on failure. This hosted integration is excluded from the generic starter. Transfer tests, TypeScript and the hosted build passed. No companion or database migration changed.
