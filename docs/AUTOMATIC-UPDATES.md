@@ -46,3 +46,5 @@ The hosted Tramatic transfer page now sends the signed, expiring proof directly 
 The hosted transfer page now explains missing original profiles and offers account switching. Anonymous visitors see a sign-in step. Transfer authorization remains enforced. Hosted build, type checks and transfer tests passed. This hosted-only change does not affect the generic starter or companion.
 
 Transfer approval is now available on the original listener request page for Tramatic mobile users who cannot open the standalone transfer route. The original account and same-origin POST are required; the signed proof is sent directly to the Tramatic service. Hosted build, type checks and listener tests passed. The generic starter and companion are unaffected.
+
+The hosted original-profile approval now hands a signed proof to Tramatic through a browser form. Verified links no longer require a historical inventory snapshot; original-account authentication and an active Discord reference remain required. Hosted build and type checks passed. The generic starter and companion are unaffected.
