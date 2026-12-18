@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {shouldRemindApi} from '../lib/api-performance-reminder.ts';
+const off={source:null,state:'disconnected'},api={source:'api',state:'working'},companion={source:'companion',state:'working'},retry={source:'api',state:'reconnecting'};
+const test=(requests,location,status,expected,stale=false,dismissed=false)=>assert.equal(shouldRemindApi(requests,location,status,stale,dismissed),expected);
+test(false,false,off,false);
+test(null,null,off,false);
+test(true,false,off,true);
+test(false,true,off,true);
+test(true,true,api,false);
+test(true,false,companion,true);
+test(false,true,retry,true);
+test(true,false,off,false,false,true);
+test(true,false,off,false,true);
+test(true,false,null,false);
+console.log('Performance-only API reminder checks passed');

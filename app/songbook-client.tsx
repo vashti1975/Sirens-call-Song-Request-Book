@@ -2,6 +2,7 @@
 import {startPolling,fetchWithTimeout} from "../lib/adaptive-poll";
 import BackupControls from "./backup-controls";
 import Modal from "./modal";
+import ApiPerformanceReminder from "./api-performance-reminder";
 import OwnerConnectionStatus from "./owner-connection-status";
 import type {ConnectionStatus} from "../lib/connection-status";
 import { useRequestAlert } from "./use-request-alert";
@@ -44,6 +45,8 @@ export default function Home() {
   const [requestCounts, setRequestCounts] = useState<Record<string,number>>({});
   const [queue,setQueue]=useState<QueueRequest[]>([]);
   const [requestsOpen,setRequestsOpen]=useState<boolean|null>(null);
+  const [locationActive,setLocationActive]=useState<boolean|null>(null);
+  const [showReset,setShowReset]=useState(0);
   const [holidayState,setHolidayState]=useState<HolidaySettings|null>(null);
   const [holidayBusy,setHolidayBusy]=useState(false);
   const [holidayError,setHolidayError]=useState("");
@@ -148,7 +151,7 @@ export default function Home() {
   async function startNewShow(){
     if(!beginQueueChange())return;
     let updated=false;
-    try{const r=await fetch("/api/manage",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reset-show"})});if(!r.ok)throw new Error("Could not reset the show. Please try again.");setLastPlayed(null);setQueue([]);setResetShow(false);setMessage("New show started. Listener labels and request list are clear; lifetime totals are saved.");updated=true;}
+    try{const r=await fetch("/api/manage",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reset-show"})});if(!r.ok)throw new Error("Could not reset the show. Please try again.");setLastPlayed(null);setQueue([]);setResetShow(false);setShowReset(value=>value+1);setMessage("New show started. Listener labels and request list are clear; lifetime totals are saved.");updated=true;}
     catch(e){setQueueError(e instanceof Error?e.message:"Unable to reset show");}finally{endQueueChange(updated);}
   }
   async function resetAllRequestTotals(){
@@ -236,7 +239,8 @@ export default function Home() {
       <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><a className="request-link" href="/requests" target="_blank" rel="noreferrer">Open listener page</a></div></header>
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
-        <OwnerPlayingLocation/>
+        <OwnerPlayingLocation onActiveChange={setLocationActive}/>
+        <ApiPerformanceReminder requestsOpen={requestsOpen} locationActive={locationActive} status={connectionStatus} stale={connectionStale} showReset={showReset} onSetup={()=>{openTools("setup");requestAnimationFrame(()=>document.getElementById("owner-connection-settings")?.scrollIntoView({block:"start",behavior:"smooth"}));}}/>
         {queueError&&<p className="feedback" role="alert">{queueError} <button onClick={refreshCatalog}>Try again</button></p>}
         {message&&!editor&&<p className="feedback" role="status">{message}</p>}
         <section id="request-queue" className="request-queue" aria-labelledby="queue-title">

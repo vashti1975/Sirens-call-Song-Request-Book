@@ -53,3 +53,11 @@
 .owner-connection-report.is-working{border-color:#6bc4b877}.owner-connection-report.is-working strong{color:#b9efdf}.owner-connection-report.is-reconnecting{border-color:#d5b87c88}.owner-connection-report.is-reconnecting strong{color:#f2d998}
 .owner-connection-report>button{flex-shrink:0;min-height:44px;font-size:14px}
 @media(max-width:700px){.owner-connection-report{align-items:stretch;flex-direction:column;gap:10px}.owner-connection-report>button{align-self:flex-start}}
+
+.api-performance-reminder{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;margin:14px 0;border:1px solid #e0909a;border-radius:12px;background:#40212d;color:#fff0f2}
+.api-performance-reminder strong{font-size:17px;line-height:1.4;color:#ffe1e5}
+.api-performance-reminder p{font-size:14px;margin:5px 0 0;color:#f8d8dd}
+.api-reminder-actions,.api-performance-dismissed{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.api-reminder-actions button,.api-performance-dismissed button{min-height:44px}
+.api-performance-dismissed{font-size:14px;color:#d5c9df;margin:12px 0;justify-content:space-between}
+@media(max-width:700px){.api-performance-reminder{align-items:stretch;flex-direction:column;gap:10px}.api-reminder-actions button{flex:1}}

@@ -8,13 +8,15 @@ type Draft = Omit<PlayingLocation, "x" | "y"> & {x: string; y: string};
 const emptyDraft: Draft = {kind: "city", name: cityLocations[0].name, zone: cityLocations[0].zone, dataCenter: "", world: "", address: "", x: "", y: ""};
 const toDraft = (location: PlayingLocation): Draft => ({...location, performanceType: location.performanceType ?? (location.kind === "venue" ? "venue" : "popup"), x: location.x?.toString() ?? "", y: location.y?.toString() ?? ""});
 
-export default function OwnerPlayingLocation() {
+export default function OwnerPlayingLocation({onActiveChange}:{onActiveChange?:(active:boolean)=>void}={}) {
   const [settings, setSettings] = useState<LocationSettings | null>(null);
   const [draft, setDraft] = useState<Draft>(() => toDraft(textPlayingLocation("")));
   const [venueId, setVenueId] = useState("");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const operation = useRef(false);
+  const locationActive=settings===null?null:!!settings.current;
+  useEffect(()=>{if(locationActive!==null)onActiveChange?.(locationActive);},[locationActive,onActiveChange]);
   async function load() {
     try {
       const response = await fetch("/api/location", {cache: "no-store"});
