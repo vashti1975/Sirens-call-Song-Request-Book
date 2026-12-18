@@ -17,11 +17,10 @@ export async function apiAnnouncementForCompanion(event:z.infer<typeof playbackE
  if(event.action==='state'&&typeof event.playing!=='boolean')return Response.json({error:'Playback state required'},{status:400,headers});
  if(!event.file)return Response.json({error:'Filename required for say delivery'},{status:400,headers});
  if(event.playing===false)return quiet();
- const api=await env.DB!.prepare("SELECT event_id AS eventId,show_id AS showId,state FROM midibard_api_playback WHERE id='owner' AND active=1").first<{eventId:string|null;showId:string;state:string}>();
+ const api=await env.DB!.prepare("SELECT event_id AS eventId,show_id AS showId,state,position_ms AS positionMs FROM midibard_api_playback WHERE id='owner' AND active=1").first<{eventId:string|null;showId:string;state:string;positionMs:number}>();
  const state=await playbackState();
  if(!api?.eventId||api.showId!==event.showId||api.state!=='playing'||state?.eventId!==api.eventId||!livePlayback(state,event.showId,now)||filename(state.fileName)!==filename(event.file))return quiet();
- const announcement=await sayAnnouncement(state);
- if(!announcement)return quiet();
+ if(!state.announcement)return quiet();
  // One local playback owns delivery for one API performance. Retries by that
  // same companion remain possible; another companion or a stale replay cannot
  // pick up a previous performance's announcement.
@@ -29,5 +28,5 @@ export async function apiAnnouncementForCompanion(event:z.infer<typeof playbackE
  const claim=await env.DB!.prepare('SELECT companion_event_id AS companionEventId FROM midibard_api_announcements WHERE api_event_id=? AND show_id=?').bind(state.eventId,event.showId).first<{companionEventId:string}>();
  const current=await playbackState();
  if(claim?.companionEventId!==event.eventId||current?.eventId!==state.eventId||!livePlayback(current,event.showId))return quiet();
- return Response.json({ok:true,matched:!!current.songId,announcement:await sayAnnouncement(current),deliveryOnly:true},{headers});
+ return Response.json({ok:true,matched:!!current.songId,announcement:await sayAnnouncement(current,api.positionMs),deliveryOnly:true},{headers});
 }
