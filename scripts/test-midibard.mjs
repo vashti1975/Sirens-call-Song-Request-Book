@@ -36,11 +36,13 @@ assert.equal(matchSong('(Game) same -unknown source - Octet Tramatiz.mid',versio
 assert.equal(matchSong('OneRepublic - Unknown Tune.mid',[{...song,title:'One',id:'one'}]),undefined);
 assert.equal(matchSong('One Winged Angel - different source.mid',[{...song,title:'One',id:'one'},{...song,title:'One Winged Angel',id:'angel'}])?.id,'angel');
 const request=(body)=>new Request('https://test/api/midibard',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+const mature=async id=>{await statement('UPDATE midibard_events SET created_at=? WHERE id=?').bind(Date.now()-121000,id).run();};
+const delayedStart=async event=>{const initial=await (await POST(request(event))).json();assert.equal(initial.announcement,null,'chat stays quiet at song start');await mature(event.eventId);return (await POST(request({...event,action:'state',playing:true,startedAt:Date.now()}))).json();};
 const initialShow=(await (await GET(new Request('https://test/api/midibard',{headers:{Authorization:'Bearer '+token}}))).json()).showId;
 const event={file:song.title+'.mid',eventId:crypto.randomUUID(),showId:initialShow,startedAt:Date.now()};
 await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id) VALUES ('r',?,'v',?,?)").bind(song.id,Date.now(),initialShow).run();
 assert.equal((await GET(new Request('https://test/api/midibard',{headers:{Authorization:'Bearer '+token}}))).status,200);
-assert.deepEqual(await (await POST(request(event))).json(),{ok:true,matched:true,announcement:`By Request ♪ ${song.title} — ${song.artist} ♪`});
+assert.deepEqual(await delayedStart(event),{ok:true,matched:true,announcement:`By Request ♪ ${song.title} — ${song.artist} ♪`});
 assert.equal((await statement('SELECT song_id FROM midibard_aliases WHERE file_key=?').bind(fileKey(event.file)).first()).song_id,song.id);
 assert.ok((await statement("SELECT played_at FROM listener_requests WHERE id='r'").first()).played_at);
 assert.equal((await statement('SELECT COUNT(*) AS n FROM show_plays').first()).n,1);
@@ -95,7 +97,7 @@ const liveShow='new-show';
 const firstSong=entries[0],secondSong=entries.find(s=>s.id!==firstSong.id&&s.title!==firstSong.title);
 const liveEvent={file:firstSong.title+'.mid',eventId:crypto.randomUUID(),showId:liveShow,startedAt:Date.now()};
 await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name) VALUES ('live-one',?,'v',?,?,'Listener One'),('live-two',?,'v',?,?,'Listener Two'),('live-three',?,'v',?,?,'Listener One')").bind(firstSong.id,Date.now(),liveShow,firstSong.id,Date.now(),liveShow,firstSong.id,Date.now(),liveShow).run();
-let liveResult=await (await POST(request(liveEvent))).json();
+let liveResult=await delayedStart(liveEvent);
 assert.equal(liveResult.announcement,`By Request by Listener One & Listener Two ♪ ${firstSong.title} — ${firstSong.artist} ♪`);
 let liveStatuses=await showStatuses(entries);assert.equal(liveStatuses[firstSong.id].playing,true);assert.equal(liveStatuses[secondSong.id].playing,false);
 // A later request stays pending through heartbeats and event retries.
@@ -107,7 +109,7 @@ assert.equal((await statement("SELECT played_at FROM listener_requests WHERE id=
 await POST(request(state(false)));assert.equal((await showStatuses(entries))[firstSong.id].playing,false);
 await POST(request(state(true)));assert.equal((await showStatuses(entries))[firstSong.id].playing,true);
 const nextEvent={file:secondSong.title+' - '+secondSong.artist+'.mid',eventId:crypto.randomUUID(),showId:liveShow,startedAt:Date.now()};
-const normal=await (await POST(request(nextEvent))).json();assert.equal(normal.announcement,`♪ ${secondSong.title} — ${secondSong.artist} ♪`);
+const normal=await delayedStart(nextEvent);assert.equal(normal.announcement,`♪ ${secondSong.title} — ${secondSong.artist} ♪`);
 assert.equal((await POST(request(state(false)))).status,409,'old stop cannot clear the new song');
 assert.equal((await (await POST(request(liveEvent))).json()).announcement,null,'old retry cannot announce an earlier song');
 liveStatuses=await showStatuses(entries);assert.equal(liveStatuses[firstSong.id].playing,false);assert.equal(liveStatuses[secondSong.id].playing,true);
@@ -123,6 +125,7 @@ assert.equal((await (await POST(request(lateMatch))).json()).matched,false);
 await POST(request({action:'state',playing:false,eventId:lateMatch.eventId,showId:liveShow,startedAt:Date.now()}));
 assert.equal((await manage.POST(action({action:'match',id:lateMatch.eventId,songId:secondSong.id}))).status,200);
 assert.equal((await showStatuses(entries))[secondSong.id].playing,false,'matching a paused song must not start it');
+await mature(lateMatch.eventId);
 const resumedMatch=await (await POST(request({action:'state',playing:true,eventId:lateMatch.eventId,showId:liveShow,startedAt:Date.now()}))).json();
 assert.equal(resumedMatch.matched,true);assert(resumedMatch.announcement.includes(secondSong.artist));assert.equal((await showStatuses(entries))[secondSong.id].playing,true);
 console.log('Passed: matching the current paused song updates its identity without reactivating playback, and the label/artist announcement follow resume.');
@@ -131,17 +134,17 @@ console.log('Passed: matching the current paused song updates its identity witho
 const switchNames=includeNames=>ownerManage.PATCH(new Request('https://test/api/manage',{method:'PATCH',headers:{Origin:'https://test','Content-Type':'application/json'},body:JSON.stringify({action:'set-say-requester-names',includeNames})}));
 await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name) VALUES ('name-switch-one',?,'v',?,?,'Hidden Player')").bind(secondSong.id,Date.now(),liveShow).run();
 const namedStart={file:secondSong.title+' - '+secondSong.artist+'.mid',showId:liveShow,eventId:crypto.randomUUID(),startedAt:Date.now()};
-assert((await (await POST(request(namedStart))).json()).announcement.includes('Hidden Player'));
+assert((await delayedStart(namedStart)).announcement.includes('Hidden Player'));
 await switchNames(false);
 const noNamesRetry=await (await POST(request(namedStart))).json();assert.equal(noNamesRetry.announcement,`By Request ♪ ${secondSong.title} — ${secondSong.artist} ♪`);
 const noNamesHeartbeat=await (await POST(request({action:'state',playing:true,showId:liveShow,eventId:namedStart.eventId,startedAt:Date.now()}))).json();assert.equal(noNamesHeartbeat.announcement,noNamesRetry.announcement);
 await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name) VALUES ('name-switch-two',?,'v',?,?,'Still Visible To Owner')").bind(secondSong.id,Date.now(),liveShow).run();
 const privateQueue=await (await ownerManage.GET()).json();assert(privateQueue.queue.some(r=>r.requesterName==='Still Visible To Owner'));
-const hiddenStart={...namedStart,eventId:crypto.randomUUID(),startedAt:Date.now()};assert.equal((await (await POST(request(hiddenStart))).json()).announcement,`By Request ♪ ${secondSong.title} — ${secondSong.artist} ♪`);
-assert.equal((await (await POST(request({...hiddenStart,eventId:crypto.randomUUID()}))).json()).announcement,`♪ ${secondSong.title} — ${secondSong.artist} ♪`);
+const hiddenStart={...namedStart,eventId:crypto.randomUUID(),startedAt:Date.now()};assert.equal((await delayedStart(hiddenStart)).announcement,`By Request ♪ ${secondSong.title} — ${secondSong.artist} ♪`);
+assert.equal((await delayedStart({...hiddenStart,eventId:crypto.randomUUID()})).announcement,`♪ ${secondSong.title} — ${secondSong.artist} ♪`);
 await switchNames(true);
 await statement("INSERT INTO listener_requests (id,song_id,visitor,created_at,show_id,requester_name) VALUES ('name-switch-three',?,'v',?,?,'Names Back On')").bind(secondSong.id,Date.now(),liveShow).run();
-assert((await (await POST(request({...hiddenStart,eventId:crypto.randomUUID()}))).json()).announcement.includes('Names Back On'));
+assert((await delayedStart({...hiddenStart,eventId:crypto.randomUUID()})).announcement.includes('Names Back On'));
 console.log('Passed: names on/off in real companion responses, existing event retry/heartbeat filtering, no-name request format keeps title/artist, ordinary songs unchanged, owner names remain available, and re-enabling restores future named announcements.');
 
 // Ignoring is a persistent filename choice, isolated from request-book songs.
