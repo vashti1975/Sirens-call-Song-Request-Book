@@ -126,12 +126,12 @@ await statement("INSERT INTO midibard_connection(id,token_hash) VALUES('owner',?
 let localEvent={action:'start',eventId:crypto.randomUUID(),file:status.playback.nowPlaying.fileName,showId:show,playing:true,startedAt:Date.now()};
 const companionRequest=(body,token=companionToken)=>new Request('https://songbook.test/api/midibard',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
 const collect=async(extra={})=>{const response=await legacy.POST(companionRequest({...localEvent,startedAt:Date.now(),...extra}));assert.equal(response.status,200);return response.json();};
-const matureApi=async(position=45000)=>{status.playback.nowPlaying.positionMs=position;await POST(request({action:'status'}));await statement("UPDATE midibard_events SET created_at=? WHERE id=(SELECT event_id FROM midibard_playback WHERE id='owner')").bind(Date.now()-46000).run();};
+const matureApi=async(position=5000)=>{status.playback.nowPlaying.positionMs=position;await POST(request({action:'status'}));await statement("UPDATE midibard_events SET created_at=? WHERE id=(SELECT event_id FROM midibard_playback WHERE id='owner')").bind(Date.now()-6000).run();};
 const named=`By Request by Example Bard ♪ ${first.title} — ${first.artist} ♪`;
 assert.equal((await legacy.POST(companionRequest(localEvent,'b'.repeat(64)))).status,401);
 assert.equal((await collect()).announcement,null,'API chat waits while the song starts');
-await matureApi(44000);assert.equal((await collect()).announcement,null,'chat waits until 45 seconds for a longer song');
-await matureApi(45000);
+await matureApi(4000);assert.equal((await collect()).announcement,null,'chat waits until five seconds for a longer song');
+await matureApi(5000);
 const apiBefore=await statement('SELECT * FROM midibard_playback').first();
 await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,show_id,requester_name) VALUES ('late-request',?,'late',?,?,'Later Listener')").bind(first.id,Date.now()+1,show).run();
 let announcement=await collect();assert.equal(announcement.announcement,named);assert.equal(announcement.deliveryOnly,true);
@@ -168,8 +168,8 @@ await statement("INSERT INTO listener_requests(id,song_id,visitor,created_at,sho
 status={...status,latestEventSequence:10,playback:{state:'playing',nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID(),fileName:remotePlaylist.songs[1].fileName,songName:second.title,artist:second.artist,positionMs:0}}};
 await POST(request({action:'status'}));localEvent={...localEvent,eventId:crypto.randomUUID(),file:status.playback.nowPlaying.fileName};
 await statement('UPDATE song_durations SET seconds=60 WHERE song_id=?').bind(second.id).run();
-await matureApi(14000);assert.equal((await collect()).announcement,null,'short song still waits for its first quarter');
-await matureApi(15000);assert.equal((await collect()).announcement,`By Request ♪ ${second.title} — ${second.artist} ♪`);
+await matureApi(4000);assert.equal((await collect()).announcement,null,'short song also waits five seconds');
+await matureApi(5000);assert.equal((await collect()).announcement,`By Request ♪ ${second.title} — ${second.artist} ♪`);
 await statement('UPDATE song_durations SET seconds=240 WHERE song_id=?').bind(second.id).run();
 status={...status,latestEventSequence:11,playback:{...status.playback,nowPlaying:{...status.playback.nowPlaying,playbackId:crypto.randomUUID()}}};await POST(request({action:'status'}));
 localEvent={...localEvent,eventId:crypto.randomUUID()};await matureApi();assert.equal((await collect()).announcement,`♪ ${second.title} — ${second.artist} ♪`);
@@ -193,7 +193,7 @@ assert.equal((await statement('SELECT active FROM midibard_api_playback').first(
 assert.equal(await countEvents(),beforeFirst+1,'first heartbeat after a missed API start records the playing song');
 await collect({action:'state'});assert.equal(await countEvents(),beforeFirst+1,'fallback heartbeat never records a second play');
 assert.equal((await collect({action:'state'})).announcement,null,'companion-only mode also delays chat');
-await statement("UPDATE midibard_events SET created_at=? WHERE id=(SELECT event_id FROM midibard_playback WHERE id='owner')").bind(Date.now()-46000).run();
+await statement("UPDATE midibard_events SET created_at=? WHERE id=(SELECT event_id FROM midibard_playback WHERE id='owner')").bind(Date.now()-6000).run();
 assert((await collect({action:'state'})).announcement,'companion heartbeat delivers once its delay has elapsed');
 assert.equal((await collect({action:'state',playing:false})).announcement,null,'paused/stopped companion never announces');
 await collect({action:'state',playing:true});
