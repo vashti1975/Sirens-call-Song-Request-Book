@@ -240,8 +240,10 @@ export default function Home() {
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
         <OwnerPlayingLocation onActiveChange={setLocationActive}/>
+        <div className="owner-reminders">
         <ApiPerformanceReminder requestsOpen={requestsOpen} locationActive={locationActive} status={connectionStatus} stale={connectionStale} showReset={showReset} onSetup={()=>{openTools("setup");requestAnimationFrame(()=>document.getElementById("owner-connection-settings")?.scrollIntoView({block:"start",behavior:"smooth"}));}}/>
-        {queueLoaded&&(queue.length>0||Object.values(statuses).some(status=>status.requested||status.played)||!!(showBudget&&(showBudget.totalSeconds>0||showBudget.unknownPlayed||showBudget.unknownQueued)))&&<section className="api-performance-reminder" aria-label="End of show reminder"><div role="status"><strong>{requestsOpen===false||locationActive===false?"Show finished? Clear the Songbook":"After the show — remember to clear the Songbook"}</strong><p>Use Start new show / Clear after each performance, before taking requests for the next one. Lifetime request totals and listener rewards stay saved.</p></div><div className="api-reminder-actions"><button type="button" className="primary-button" disabled={queueBusy||requestGateBusy} onClick={()=>setResetShow(true)}>Start new show / Clear</button></div></section>}
+        {queueLoaded&&(queue.length>0||Object.values(statuses).some(status=>status.requested||status.played)||!!(showBudget&&(showBudget.totalSeconds>0||showBudget.unknownPlayed||showBudget.unknownQueued)))&&<section className="api-performance-reminder show-clear-reminder" aria-label="End of show reminder"><span role="status">Clear after show</span><button type="button" className="edit-button" disabled={queueBusy||requestGateBusy} onClick={()=>setResetShow(true)}>Clear show</button></section>}
+        </div>
         {queueError&&<p className="feedback" role="alert">{queueError} <button onClick={refreshCatalog}>Try again</button></p>}
         {message&&!editor&&<p className="feedback" role="status">{message}</p>}
         <section id="request-queue" className="request-queue" aria-labelledby="queue-title">
@@ -264,7 +266,6 @@ export default function Home() {
             <button type="button" className="edit-button" role="switch" aria-label="Include requester names in say announcements" aria-checked={includeRequesterNames===true} disabled={includeRequesterNames===null||nameSettingBusy||queueBusy} onClick={toggleRequesterNames}>Names in /s: {nameSettingBusy?"Saving…":includeRequesterNames===null?"Loading…":includeRequesterNames?"On":"Off"}</button>
             <button type="button" className="edit-button" disabled={queueBusy} onClick={()=>setResetShow(true)}>Start new show / Clear</button>
           </div>
-          <p className="owner-muted">After every performance, use Start new show / Clear to prepare for the next one.</p>
           {showBudget&&<SongTimings known={showBudget.knownSongs} total={songs.length} onChange={refreshCatalog}/>}
           {showBudget?.enabled&&<div className="show-time-summary" role="status"><p><strong>{formatDuration(showBudget.totalSeconds)} / 60:00</strong> · {formatDuration(showBudget.playedSeconds)} played + {formatDuration(showBudget.queuedSeconds)} waiting · {formatDuration(showBudget.remainingSeconds)} free</p>{!!(showBudget.unknownPlayed||showBudget.unknownQueued)&&<p>Requests are paused: {showBudget.unknownPlayed} played and {showBudget.unknownQueued} waiting songs need a length or a MidiBard match.</p>}{showBudget.totalSeconds>3600&&<p>Over the hour by {formatDuration(showBudget.totalSeconds-3600)}. New requests are blocked; your waiting list is kept.</p>}<small>Includes non-requested music. Start a new show to reset the total.</small></div>}
           <p className="sr-only" role="status" aria-live="polite">{queueLoaded?`${queue.length} requests waiting`:"Loading requests"}</p>
