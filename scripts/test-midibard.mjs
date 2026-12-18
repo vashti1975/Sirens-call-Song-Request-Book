@@ -36,7 +36,7 @@ assert.equal(matchSong('(Game) same -unknown source - Octet Tramatiz.mid',versio
 assert.equal(matchSong('OneRepublic - Unknown Tune.mid',[{...song,title:'One',id:'one'}]),undefined);
 assert.equal(matchSong('One Winged Angel - different source.mid',[{...song,title:'One',id:'one'},{...song,title:'One Winged Angel',id:'angel'}])?.id,'angel');
 const request=(body)=>new Request('https://test/api/midibard',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});
-const mature=async id=>{await statement('UPDATE midibard_events SET created_at=? WHERE id=?').bind(Date.now()-46000,id).run();};
+const mature=async id=>{await statement('UPDATE midibard_events SET created_at=? WHERE id=?').bind(Date.now()-6000,id).run();};
 const delayedStart=async event=>{const initial=await (await POST(request(event))).json();assert.equal(initial.announcement,null,'chat stays quiet at song start');await mature(event.eventId);return (await POST(request({...event,action:'state',playing:true,startedAt:Date.now()}))).json();};
 const initialShow=(await (await GET(new Request('https://test/api/midibard',{headers:{Authorization:'Bearer '+token}}))).json()).showId;
 const event={file:song.title+'.mid',eventId:crypto.randomUUID(),showId:initialShow,startedAt:Date.now()};
