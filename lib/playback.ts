@@ -49,7 +49,7 @@ export async function sayAnnouncement(state:Playback|null,positionMs?:number):Pr
  // Delay chat only; the live title, request completion and playback lease are unchanged.
  const timing=await env.DB!.prepare("SELECT e.created_at AS startedAt,d.seconds AS durationSeconds FROM midibard_events e LEFT JOIN song_durations d ON d.song_id=? WHERE e.id=? AND e.show_id=?").bind(state.songId,state.eventId,state.showId).first<{startedAt:number;durationSeconds:number|null}>();
  if(!timing)return null;
- const delayMs=Math.min(120000,timing.durationSeconds&&timing.durationSeconds>0?timing.durationSeconds*500:120000);
+ const delayMs=Math.min(45000,timing.durationSeconds&&timing.durationSeconds>0?timing.durationSeconds*250:45000);
  const elapsedMs=positionMs??(Date.now()-timing.startedAt);
  if(elapsedMs<delayMs)return null;
  if(await includeRequesterNamesInSay()||!state.announcement.startsWith('By Request'))return state.announcement;
