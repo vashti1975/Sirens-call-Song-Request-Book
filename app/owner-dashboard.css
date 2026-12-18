@@ -54,10 +54,13 @@
 .owner-connection-report>button{flex-shrink:0;min-height:44px;font-size:14px}
 @media(max-width:700px){.owner-connection-report{align-items:stretch;flex-direction:column;gap:10px}.owner-connection-report>button{align-self:flex-start}}
 
-.api-performance-reminder{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;margin:14px 0;border:1px solid #e0909a;border-radius:12px;background:#40212d;color:#fff0f2}
-.api-performance-reminder strong{font-size:17px;line-height:1.4;color:#ffe1e5}
-.api-performance-reminder p{font-size:14px;margin:5px 0 0;color:#f8d8dd}
-.api-reminder-actions,.api-performance-dismissed{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.api-reminder-actions button,.api-performance-dismissed button{min-height:44px}
-.api-performance-dismissed{font-size:14px;color:#d5c9df;margin:12px 0;justify-content:space-between}
-@media(max-width:700px){.api-performance-reminder{align-items:stretch;flex-direction:column;gap:10px}.api-reminder-actions button{flex:1}}
+/* Compact owner reminders leave room for the incoming request list. */
+.owner-reminders{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.owner-reminders:empty{display:none}
+.api-performance-reminder,.api-performance-dismissed{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:100%;padding:3px 6px;margin:0;border:1px solid #ba8791;border-radius:8px;background:#40212d;color:#ffe1e5;font-size:14px;line-height:1.3}
+.api-performance-reminder strong{font-size:14px;font-weight:600;color:inherit}
+.api-reminder-actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.owner-dashboard .owner-reminders button{min-height:32px;padding:4px 8px;margin:0;font-size:14px;line-height:1.25;white-space:normal}
+.api-performance-dismissed{border-color:#66617b;background:#252337;color:#d5c9df}
+.show-clear-reminder{border-color:#9a8b59;background:#322b24;color:#ffe2a6}
+@media(pointer:coarse){.owner-dashboard .owner-reminders button{min-height:44px}}
