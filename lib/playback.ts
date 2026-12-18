@@ -47,11 +47,10 @@ export async function matchCurrentPlayback(song:Song,songs:Song[],eventId:string
 export async function sayAnnouncement(state:Playback|null,positionMs?:number):Promise<string|null>{
  if(!state?.announcement)return null;
  // Delay chat only; the live title, request completion and playback lease are unchanged.
- const timing=await env.DB!.prepare("SELECT e.created_at AS startedAt,d.seconds AS durationSeconds FROM midibard_events e LEFT JOIN song_durations d ON d.song_id=? WHERE e.id=? AND e.show_id=?").bind(state.songId,state.eventId,state.showId).first<{startedAt:number;durationSeconds:number|null}>();
- if(!timing)return null;
- const delayMs=Math.min(45000,timing.durationSeconds&&timing.durationSeconds>0?timing.durationSeconds*250:45000);
- const elapsedMs=positionMs??(Date.now()-timing.startedAt);
- if(elapsedMs<delayMs)return null;
+ const timing=positionMs===undefined?await env.DB!.prepare("SELECT created_at AS startedAt FROM midibard_events WHERE id=? AND show_id=?").bind(state.eventId,state.showId).first<{startedAt:number}>():null;
+ if(positionMs===undefined&&!timing)return null;
+ const elapsedMs=positionMs??(Date.now()-timing!.startedAt);
+ if(elapsedMs<5000)return null;
  if(await includeRequesterNamesInSay()||!state.announcement.startsWith('By Request'))return state.announcement;
  const song=(await catalog()).find(s=>s.id===state.songId);
  return song?announcementText(song,[{requesterName:null}],false):null;
