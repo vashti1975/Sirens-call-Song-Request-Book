@@ -86,3 +86,18 @@
 .status-command{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
 .status-command code{user-select:all;font-size:14px;color:#c9f5e9;background:#111b2a;padding:6px 8px;border-radius:6px}
 .owner-dashboard .connection-api-actions{border-top:1px solid #4d4a68;padding-top:9px}
+
+/* Only unresolved filenames receive attention during a show. */
+.owner-dashboard .match-attention{margin:8px 0;border:1px solid #b9944d;border-radius:9px;background:#352c21;color:#ffdf9b}
+.owner-dashboard .match-attention>summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;cursor:pointer;min-height:42px;list-style:none}
+.owner-dashboard .match-attention>summary::-webkit-details-marker{display:none}
+.match-attention>summary strong{font-size:14px;flex:none}
+.match-attention-file{flex:1 1 140px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:#e8d6b1}
+.match-attention-action{font-weight:650;font-size:13px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+.match-attention[open] .match-attention-action{text-decoration:none}
+.match-attention-content{max-height:260px;overflow:auto;padding:6px 12px 12px;border-top:1px solid #b9944d77;color:#f5eedf}
+.match-attention-content h4{margin:8px 0}
+.match-attention-content p{font-size:13px}
+.match-attention-content .sync-match{margin:8px 0}
+.match-attention-content select{max-width:100%;width:100%}
+@media(pointer:coarse){.owner-dashboard .match-attention>summary{min-height:44px}}

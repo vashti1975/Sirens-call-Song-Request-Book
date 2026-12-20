@@ -22,9 +22,28 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
  const refreshButton=state?.connection?.paired?<button type="button" className="edit-button" disabled={busy} onClick={()=>void action({action:'refresh'})}>{busy?'Reconnecting…':'Reconnect normal'}</button>:<button type="button" className="edit-button" disabled={!state||busy} onClick={()=>setExpanded(true)}>Pair normal MidiBard</button>;
  const label=connectionStale?'Checking playback connection':connectionStatus?.label||'Checking playback connection';
  const MatchPanel=quick?'section':'details';
+ const matchForm=!!state?.unmatched.length?<section aria-labelledby="sync-match-title">
+    <h4 id="sync-match-title">Match detected songs ({state.unmatched.length})</h4>
+    <p>Choose the correct song, or ignore solos you don’t want included. Both choices are remembered for future shows.</p>
+    {state.unmatched.map(e=><div className="sync-match" key={e.id}>
+     <label htmlFor={'match-'+e.id}>{e.file}</label>
+     <select id={'match-'+e.id} disabled={busy} value={choices[e.id]||''} onChange={event=>setChoices(previous=>({...previous,[e.id]:event.target.value}))}>
+      <option value="" disabled>Choose song…</option>
+      {songs.map(s=><option key={s.id} value={s.id}>{s.title} — {s.artist} ({s.set})</option>)}
+     </select>
+     <div className="sync-match-actions">
+      <button className="edit-button" disabled={busy||!choices[e.id]} onClick={()=>action({action:'match',id:e.id,songId:choices[e.id]})}>Save match</button>
+      <button className="edit-button" disabled={busy} onClick={()=>action({action:'ignore',id:e.id})}>Ignore this song</button>
+     </div>
+    </div>)}
+   </section>:null;
  return <section className={quick?'owner-connection-hub':'sync-wrapper'} aria-label={quick?'MidiBard connection':undefined}>
- {quick&&<div className="connection-hub-header"><div className="connection-hub-status"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{connectionStatus?.source==='api'?'Live sync: ':''}{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)}>{expanded?'Close normal settings':'Normal connection settings'}{state&&state.unmatched.length>0?' · '+state.unmatched.length+' to match':''}</button></div></div>}
+ {quick&&<div className="connection-hub-header"><div className="connection-hub-status"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{connectionStatus?.source==='api'?'Live sync: ':''}{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)}>{expanded?'Close normal settings':'Normal connection settings'}</button></div></div>}
  {quick&&<CopyStatusCommand/>}
+ {quick&&!!state?.unmatched.length&&<details className="match-attention" aria-label="Songs waiting for a match">
+  <summary><strong role="status">{state.unmatched.length===1?'1 song needs matching':state.unmatched.length+' songs need matching'}</strong><span className="match-attention-file" title={state.unmatched[0].file}>{state.unmatched[0].file}{state.unmatched.length>1?' +'+(state.unmatched.length-1)+' more':''}</span><span className="match-attention-action">Match or ignore</span></summary>
+  <div className="match-attention-content">{matchForm}</div>
+ </details>}
  {quick&&error&&<p className="connection-hub-message" role="alert">{error}</p>}
  {quick&&refreshPending&&<p className="connection-hub-message" role="status">Waiting for the companion. Keep MidiBard and the companion enabled; your key stays saved.</p>}
 
@@ -33,7 +52,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
   <div className="midibard-content" role="region" aria-label="MidiBard Sync controls" tabIndex={0}>
    {quick&&connectionStatus?.detail&&<p>{connectionStatus.detail}</p>}{quick&&connectionStatus?.diagnostic&&<p className="connection-diagnostic">Last connection issue: {connectionStatus.diagnostic.message}</p>}
    <p><strong>Dalamud installer</strong> — Install <strong>Siren's call Song Request Book</strong> through <code>/xlplugins</code> using the repository URL in Install companion &amp; help. The companion sends automatic /s announcements and live Playing now labels. Install it on your lead bard only.</p>
-   {state?.connection?.lastSeen&&<p className="sync-last-contact">Last contact: {new Date(state.connection.lastSeen).toLocaleString()}.{state.connection.lastFile&&<><br/>Last detected: <strong>{state.connection.lastFile}</strong> — {state.connection.lastIgnored?'ignored':state.connection.lastMatch?`matched to ${state.connection.lastMatch}`:'needs matching below'}.</>}</p>}
+   {state?.connection?.lastSeen&&<p className="sync-last-contact">Last contact: {new Date(state.connection.lastSeen).toLocaleString()}.{state.connection.lastFile&&<><br/>Last detected: <strong>{state.connection.lastFile}</strong> — {state.connection.lastIgnored?'ignored':state.connection.lastMatch?`matched to ${state.connection.lastMatch}`:'needs matching'}.</>}</p>}
        <div className="queue-actions">
      {state?.connection?.paired?(!quick&&<button className="primary-button" disabled={busy} onClick={()=>action({action:'refresh'})}>Refresh connection</button>):<button className="primary-button" disabled={busy||!state} onClick={()=>action({action:'pair'})}>Generate connection key</button>}
     </div>
@@ -48,21 +67,8 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
     </details>}
     {token&&<div className="sync-command"><p>Keep this key private. Replacing it disconnects the previous key.</p><code>/tramaticsync {token}</code><button className="edit-button" onClick={async()=>{try{await navigator.clipboard.writeText('/tramaticsync '+token);setCopied(true);}catch{setError('Select and copy the command manually.');}}}>{copied?'Copied':'Copy command'}</button></div>}
 
-   {!!state?.unmatched.length?<section aria-labelledby="sync-match-title">
-    <h4 id="sync-match-title">Match detected songs ({state.unmatched.length})</h4>
-    <p>Choose the correct song, or ignore solos you don’t want included. Both choices are remembered for future shows.</p>
-    {state.unmatched.map(e=><div className="sync-match" key={e.id}>
-     <label htmlFor={'match-'+e.id}>{e.file}</label>
-     <select id={'match-'+e.id} disabled={busy} value={choices[e.id]||''} onChange={event=>setChoices(previous=>({...previous,[e.id]:event.target.value}))}>
-      <option value="" disabled>Choose song…</option>
-      {songs.map(s=><option key={s.id} value={s.id}>{s.title} — {s.artist} ({s.set})</option>)}
-     </select>
-     <div className="sync-match-actions">
-      <button className="edit-button" disabled={busy||!choices[e.id]} onClick={()=>action({action:'match',id:e.id,songId:choices[e.id]})}>Save match</button>
-      <button className="edit-button" disabled={busy} onClick={()=>action({action:'ignore',id:e.id})}>Ignore this song</button>
-     </div>
-    </div>)}
-   </section>:state&&<p>New songs that need a match will appear here.</p>}
+   {!quick&&matchForm}
+
    {!!state?.ignored?.length&&<details className="sync-section">
     <summary>Ignored songs <span>({state.ignored.length})</span></summary>
     <p>These filenames stay ignored across shows. They won’t mark requests played, show as Playing now, trigger announcements, or count toward the one-hour total. Allow matching to choose a song again.</p>
