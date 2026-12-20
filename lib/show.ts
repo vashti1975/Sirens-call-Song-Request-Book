@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { normalize, type Song } from "./songs";
 import { requestHistoryStart } from "./request-history";
 import { playbackState,livePlayback } from "./playback";
+import {liveCompanionTelemetry} from './companion-telemetry';
 export async function currentShow() {
  await requestHistoryStart();
  const row=await env.DB!.prepare("SELECT show_id AS showId FROM show_state WHERE id='current'").first<{showId:string}>();
@@ -18,7 +19,11 @@ export async function showStatuses(songs:Song[],selectedShowId?:string) {
  for(const row of plays){const song=byId.get(row.songId);if(song){const key=songKey(song);grouped.set(key,{requested:!!grouped.get(key)?.requested,played:true});}}
  const playback=await playbackState();
  const playingSong=livePlayback(playback,showId)?byId.get(playback?.songId??''):undefined;
- return Object.fromEntries(songs.map(song=>[song.id,{...(grouped.get(songKey(song))||{requested:false,played:false}),playing:!!playingSong&&songKey(song)===songKey(playingSong)}]));
+ const telemetry=await liveCompanionTelemetry(playback,showId);
+ return Object.fromEntries(songs.map(song=>{
+  const playing=!!playingSong&&songKey(song)===songKey(playingSong);
+  return [song.id,{...(grouped.get(songKey(song))||{requested:false,played:false}),playing,...(playing&&telemetry?.positionSeconds!=null&&telemetry.durationSeconds!=null?{positionSeconds:telemetry.positionSeconds,durationSeconds:telemetry.durationSeconds}:{})}];
+ }));
 }
 
 // Return only the song identity; request names, times and the queue stay private.

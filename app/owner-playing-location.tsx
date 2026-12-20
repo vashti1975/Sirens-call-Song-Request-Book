@@ -79,9 +79,10 @@ export default function OwnerPlayingLocation({onActiveChange}:{onActiveChange?:(
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t read MidiBard’s location."); }
     finally { operation.current = false; setBusy(false); }
   }
-  async function write(action: "show" | "hide" | "save-venue" | "delete-venue") {
+  async function write(action: "show" | "hide" | "save-venue" | "delete-venue" | "set-auto") {
     if (operation.current || !settings) return;
     let body: Record<string, unknown> = {action};
+    if(action==="set-auto")body.enabled=!settings.autoLocation;
     if (action === "show" || action === "save-venue") {
       const next = readPin(); if (!next) return;
       if (!next.name.trim() || (next.kind !== "text" && !next.zone.trim()) || (next.kind === "venue" && !next.address.trim())) { setError("Enter your location text, or a name and zone plus the address for a venue."); return; }
@@ -100,14 +101,16 @@ export default function OwnerPlayingLocation({onActiveChange}:{onActiveChange?:(
       if (action === "save-venue") setVenueId(body.id as string);
       if (action === "delete-venue") setVenueId("");
       if (action === "show" || action === "save-venue") setPin("");
-      setNotice(action === "show" ? "Location saved. Listeners see it within 5 seconds; your Carrd updates within 15 seconds." : action === "hide" ? "Location hidden. It also clears from your Carrd within 15 seconds." : action === "save-venue" ? "Venue saved and shown. Listeners see it within 5 seconds; your Carrd updates within 15 seconds." : "Saved venue removed.");
+      setNotice(action==="set-auto"?(data.autoLocation?"Automatic location enabled while playing with requests open.":"Automatic location disabled."):action === "show" ? "Location saved. Listeners see it within 5 seconds; your Carrd updates within 15 seconds." : action === "hide" ? "Location hidden. It also clears from your Carrd within 15 seconds." : action === "save-venue" ? "Venue saved and shown. Listeners see it within 5 seconds; your Carrd updates within 15 seconds." : "Saved venue removed.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t save the location."); }
     finally { operation.current = false; setBusy(false); }
   }
   return <details className="owner-location">
-    <summary><MapPin size={16} aria-hidden="true"/><strong>Playing at</strong><span>{settings ? settings.current ? locationText(settings.current) : "Hidden · choose a location" : error ? "Couldn’t load settings" : "Loading…"}</span><ChevronDown size={14} aria-hidden="true"/></summary>
+    <summary><MapPin size={16} aria-hidden="true"/><strong>Playing at</strong><span>{settings ? settings.current ? locationText(settings.current) : settings.autoLocation?"Auto · waiting for playback":"Hidden · choose a location" : error ? "Couldn’t load settings" : "Loading…"}</span><ChevronDown size={14} aria-hidden="true"/></summary>
     {!settings ? <div className="location-editor"><p role={error ? "alert" : "status"}>{error || "Loading locations…"}</p>{error && <button type="button" onClick={load}>Try again</button>}</div> : <form className="location-editor" onSubmit={event => {event.preventDefault(); void write("show");}}>
       <fieldset disabled={busy}>
+        <label><input type="checkbox" checked={!!settings.autoLocation} onChange={()=>void write("set-auto")}/> Automatically share in-game performance location</label>
+        <p className="location-help">Works with the updated companion, with or without the Alpha API. Only while a matched song is playing and requests are open. Manual locations take priority. Turn this off for casual playing.</p>
         <div className="location-midibard"><button type="button" onClick={() => void useMidiBardLocation()}>Use MidiBard location</button><p className="location-help">Use the pin beside Performance location in MidiBard’s Remote Control settings, then bring that saved text here. Review it before showing listeners. You can also type a simple location below.</p></div>
         <label className="performance-label-editor">Performance label<select value={draft.performanceType ?? (draft.kind === "venue" ? "venue" : "popup")} onChange={event => update("performanceType", event.target.value)}><option value="popup">Pop-up performance</option><option value="venue">At a venue</option></select></label>
         <div className="location-presets"><label>Location type<select value={draft.kind} onChange={event => {setDraft(event.target.value === "text" ? toDraft(textPlayingLocation("")) : {...emptyDraft, kind: event.target.value as Draft["kind"], performanceType: event.target.value === "venue" ? "venue" : "popup", name: event.target.value === "venue" ? "" : emptyDraft.name, zone: event.target.value === "venue" ? "" : emptyDraft.zone}); setVenueId(""); setPin(""); setError(""); setNotice("");}}><option value="text">Simple text / MidiBard</option><option value="city">City / open-world spot</option><option value="venue">Venue</option></select></label>

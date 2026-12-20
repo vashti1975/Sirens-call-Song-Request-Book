@@ -21,7 +21,7 @@ export type PlayingLocation = {
   y: number | null;
 };
 export type SavedVenue = { id: string; location: PlayingLocation };
-export type LocationSettings = { current: PlayingLocation | null; venues: SavedVenue[] };
+export type LocationSettings = { current: PlayingLocation | null; venues: SavedVenue[]; autoLocation?:boolean };
 
 export function performanceLabel(location: PlayingLocation) {
   return (location.performanceType ?? (location.kind === "venue" ? "venue" : "popup")) === "venue"

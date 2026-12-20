@@ -23,6 +23,9 @@ public sealed class Plugin : IDalamudPlugin {
  readonly ICommandManager commands;
  readonly IChatGui chat;
  readonly IClientState client;
+ readonly IObjectTable objects;
+ readonly IDataManager dataManager;
+ volatile bool shareLocation;
  readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(10)};
  readonly CancellationTokenSource stop=new();
  readonly PlaybackTracker tracker=new();
@@ -35,8 +38,8 @@ public sealed class Plugin : IDalamudPlugin {
  string playbackSource="Not detected";
  DateTime nextPoll=DateTime.MinValue;
  volatile bool busy;
- public Plugin(IDalamudPluginInterface pi,IFramework framework,ICommandManager commands,IChatGui chat,IClientState client) {
-  this.pi=pi;this.framework=framework;this.commands=commands;this.chat=chat;this.client=client;
+ public Plugin(IDalamudPluginInterface pi,IFramework framework,ICommandManager commands,IChatGui chat,IClientState client,IObjectTable objects,IDataManager dataManager) {
+  this.pi=pi;this.framework=framework;this.commands=commands;this.chat=chat;this.client=client;this.objects=objects;this.dataManager=dataManager;
   configPath=Path.Combine(pi.GetPluginConfigDirectory(),"connection.json");
   try{var config=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(configPath));token=config?.GetValueOrDefault("token")??"";Endpoint=config?.GetValueOrDefault("endpoint")??Endpoint;announcements=config?.GetValueOrDefault("announcements")!="false";}catch{}
   Baseline();
@@ -54,15 +57,15 @@ public sealed class Plugin : IDalamudPlugin {
  void Baseline(){try{var snapshot=Playback();tracker.Baseline(snapshot?.Playing==true?snapshot.Playback:null);}catch{playbackSource="Playback interface could not be read.";tracker.Baseline(null);}}
  void Command(string command,string args){
   args=args.Trim();
-  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.6] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
+  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.7] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
   if(args=="announcements on"||args=="announcements off"){announcements=args.EndsWith(" on");Save();chat.Print("["+DisplayName+"] Say announcements "+(announcements?"on.":"off."));return;}
-  if(args=="disconnect"){token="";File.Delete(configPath);Baseline();status="Disconnected.";chat.Print("["+DisplayName+"] "+status);return;}
+  if(args=="disconnect"){shareLocation=false;token="";File.Delete(configPath);Baseline();status="Disconnected.";chat.Print("["+DisplayName+"] "+status);return;}
 #if TRAMATIC_COMPANION
   if(args.Length==64&&args.All(Uri.IsHexDigit))args=new Uri(Endpoint).GetLeftPart(UriPartial.Authority)+" "+args;
 #endif
   var pair=args.Split(' ',StringSplitOptions.RemoveEmptyEntries);
   if(pair.Length!=2||!Uri.TryCreate(pair[0],UriKind.Absolute,out var target)||target.Scheme!="https"||!string.IsNullOrEmpty(target.UserInfo)||pair[1].Length!=64||!pair[1].All(Uri.IsHexDigit)){chat.Print("["+DisplayName+"] Copy the full connection command from your owner songbook.");return;}
-  Endpoint=new Uri(target.GetLeftPart(UriPartial.Authority)+"/api/midibard").AbsoluteUri;token=pair[1];Save();Baseline();
+  Endpoint=new Uri(target.GetLeftPart(UriPartial.Authority)+"/api/midibard").AbsoluteUri;shareLocation=false;token=pair[1];Save();Baseline();
   status="Paired locally. Checking songbook connection…";chat.Print("["+DisplayName+"] "+status);_=Send(null);
  }
  void Update(IFramework f){
@@ -72,11 +75,11 @@ public sealed class Plugin : IDalamudPlugin {
    var snapshot=Playback();
    var update=tracker.Observe(snapshot?.Playback,snapshot?.Playing==true,snapshot?.Seconds,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
    if(snapshot==null&&update==null)status="Waiting for MidiBard 2. Enable MidiBard 2 or MidiBard 2 Alpha.";
-   if(update!=null){if(update.Playing&&remoteEventId!=update.EventId)update=update with{Action="start"};_=Send(update);}
+   if(update!=null){if(update.Playing&&remoteEventId!=update.EventId)update=update with{Action="start"};_=Send(update,position:snapshot?.Seconds,duration:update.Playing?PerformanceTelemetry.DurationSeconds(update.Playback):null,location:update.Playing&&shareLocation?PerformanceLocation.Read(objects,dataManager,client):null);}
    else if(heartbeat.Due(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()))_=Send(null,true);
   }catch{status="Unable to read MidiBard 2 playback. Use "+CommandName+" status after reloading both plugins.";}
  }
- async Task Send(PlaybackUpdate? update,bool keepalive=false){
+ async Task Send(PlaybackUpdate? update,bool keepalive=false,double? position=null,double? duration=null,string? location=null){
   busy=true;var activeToken=token;
   try{
    if(update==null||update.Action=="start"){
@@ -85,16 +88,17 @@ public sealed class Plugin : IDalamudPlugin {
     if(!response.IsSuccessStatusCode){status=response.StatusCode==System.Net.HttpStatusCode.Unauthorized?"The saved key was not accepted. Check the connection in your songbook.":"Songbook unavailable. Your key is kept; use Refresh connection and try the next song.";return;}
     using var data=JsonDocument.Parse(await response.Content.ReadAsStringAsync(stop.Token));
     heartbeat.Contact(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    shareLocation=data.RootElement.TryGetProperty("shareLocation",out var sharing)&&sharing.ValueKind==JsonValueKind.True;
     if(update==null){if(!keepalive)status="Connected. Waiting for the next song to start.";return;}
     eventShowId=data.RootElement.GetProperty("showId").GetString()??"";
    }
-   using var request=new HttpRequestMessage(HttpMethod.Post,Endpoint){Content=JsonContent.Create(new{action=update.Action,file=update.File,eventId=update.EventId,showId=eventShowId,playing=update.Playing,startedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()})};
+   using var request=new HttpRequestMessage(HttpMethod.Post,Endpoint){Content=JsonContent.Create(new{action=update.Action,file=update.File,eventId=update.EventId,showId=eventShowId,playing=update.Playing,positionSeconds=position,durationSeconds=duration,location=shareLocation?location:null,startedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()})};
    request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",activeToken);
    using var posted=await http.SendAsync(request,stop.Token);
    if(!posted.IsSuccessStatusCode){status="Song update failed or show changed. Start the next song, or check your connection.";return;}
    heartbeat.Contact(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
    using var result=JsonDocument.Parse(await posted.Content.ReadAsStringAsync(stop.Token));
-   if(token==activeToken)remoteEventId=update.EventId;
+   if(token==activeToken){remoteEventId=update.EventId;shareLocation=result.RootElement.TryGetProperty("shareLocation",out var sharing)&&sharing.ValueKind==JsonValueKind.True;}
    var matched=result.RootElement.GetProperty("matched").GetBoolean();
    status=update.Playing?(matched?"Playing now: "+update.File:"Song needs matching. Open MidiBard Sync in your songbook."):"Playback paused or stopped.";
    if(update.Playing&&result.RootElement.TryGetProperty("announcement",out var message)&&message.ValueKind==JsonValueKind.String){

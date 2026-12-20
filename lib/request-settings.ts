@@ -9,7 +9,10 @@ export async function areRequestsOpen(): Promise<boolean> {
 }
 
 export async function setRequestsOpen(open: boolean): Promise<void> {
-  await env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('requests-open',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(open ? "open" : "closed").run();
+  await env.DB!.batch([
+    env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('requests-open',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(open ? "open" : "closed"),
+    ...(!open?[env.DB!.prepare("DELETE FROM show_state WHERE id='companion-telemetry'")]:[]),
+  ]);
 }
 
 // Independent of show resets and request acceptance.

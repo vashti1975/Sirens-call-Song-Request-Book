@@ -17,6 +17,7 @@ import ListenerPageStickers from "./listener-page-stickers";
 import ListenerMusicBackground from "./listener-music-background";
 import ListenerFeedbackForm from "./listener-feedback-form";
 import {matchesRockGenre,type RockGenre} from "../lib/listener-genres";
+import PlaybackProgress from "./playback-progress";
 import {formatDuration} from "../lib/durations";
 import type {PublicBudget} from "../lib/show-budget";
 import {holidays,type Holiday,type HolidaySettings} from "../lib/holiday-types";
@@ -45,7 +46,7 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  async function profileAction(action:Record<string,unknown>){if(profileWriting.current)return false;profileWriting.current=true;profileSequence.current++;setProfileBusy(true);try{const r=await fetch("/api/listener",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(action)});const d=await r.json() as ListenerProfileData&{error?:string};if(!r.ok)throw new Error(d.error||"Couldn’t save your profile.");applyProfile(d);return true;}catch(e){setError(e instanceof Error?e.message:"Unable to save profile");return false;}finally{profileWriting.current=false;setProfileBusy(false);}}
  const {lite,setLite}=usePerformanceMode();
  const catalogRevision=useRef(''),listenerRefresh=useRef(createRequestRefresh()).current;
- const [statuses,setStatuses]=useState<Record<string,{requested:boolean;played:boolean;playing?:boolean}>>({});
+ const [statuses,setStatuses]=useState<Record<string,{requested:boolean;played:boolean;playing?:boolean;positionSeconds?:number;durationSeconds?:number}>>({});
  const [songs,setSongs]=useState<Song[]>([]);
  const [holidayAvailability,setHolidayAvailability]=useState<HolidaySettings|null>(null);
  const [playingLocation,setPlayingLocation]=useState<import('../lib/playing-location').PlayingLocation|null>(null);
@@ -60,7 +61,7 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  const [selected,setSelected]=useState<Song|null>(null);const [busy,setBusy]=useState(false);const [success,setSuccess]=useState("");
  const [requestId,setRequestId]=useState("");
  const [requesterName,setRequesterName]=useState("");
- async function load(quiet=false){if(!quiet)setLoading(true);let ok=true;await listenerRefresh.run(async signal=>{const r=await fetchWithTimeout('/api/catalog?mode=live&revision='+catalogRevision.current,{cache:'no-store',signal});if(!r.ok)throw new Error('The song list couldn’t load. Please try again.');return r.json() as Promise<{catalogRevision:string;playingLocation:import('../lib/playing-location').PlayingLocation|null;holidays:HolidaySettings;songs?:Song[];statuses:Record<string,{requested:boolean;played:boolean;playing?:boolean}>;playingNextSongId:string|null;requestsOpen:boolean;showLimit:PublicBudget}>;},data=>{catalogRevision.current=data.catalogRevision;setPlayingLocation(data.playingLocation);setHolidayAvailability(data.holidays);setShowLimit(data.showLimit);setRequestsOpen(data.requestsOpen);if(data.songs){setSongs(data.songs);setSet(current=>current!=='All'&&!data.songs!.some(song=>song.set===current)?'All':current);}setStatuses(data.statuses);setNextSongId(data.playingNextSongId??null);setError('');},error=>{ok=false;setError(error instanceof Error?error.message:'Unable to load songs');});setLoading(false);return ok;}
+ async function load(quiet=false){if(!quiet)setLoading(true);let ok=true;await listenerRefresh.run(async signal=>{const r=await fetchWithTimeout('/api/catalog?mode=live&revision='+catalogRevision.current,{cache:'no-store',signal});if(!r.ok)throw new Error('The song list couldn’t load. Please try again.');return r.json() as Promise<{catalogRevision:string;playingLocation:import('../lib/playing-location').PlayingLocation|null;holidays:HolidaySettings;songs?:Song[];statuses:Record<string,{requested:boolean;played:boolean;playing?:boolean;positionSeconds?:number;durationSeconds?:number}>;playingNextSongId:string|null;requestsOpen:boolean;showLimit:PublicBudget}>;},data=>{catalogRevision.current=data.catalogRevision;setPlayingLocation(data.playingLocation);setHolidayAvailability(data.holidays);setShowLimit(data.showLimit);setRequestsOpen(data.requestsOpen);if(data.songs){setSongs(data.songs);setSet(current=>current!=='All'&&!data.songs!.some(song=>song.set===current)?'All':current);}setStatuses(data.statuses);setNextSongId(data.playingNextSongId??null);setError('');},error=>{ok=false;setError(error instanceof Error?error.message:'Unable to load songs');});setLoading(false);return ok;}
  useEffect(()=>{const stop=startPolling(()=>load(true));const stopProfile=startPolling(()=>loadProfile(),{interval:30000,hiddenInterval:120000});return()=>{stop();stopProfile();listenerRefresh.invalidate();profileSequence.current++;};},[]);
  useEffect(()=>{
   function onKey(event:KeyboardEvent){
@@ -103,7 +104,7 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  </header>
  <PlayingAt managed value={playingLocation}/>
  <div className="listener-live-strip" aria-label="Live show status">
-  {nowPlaying&&<section className="now-playing-banner" role="status"><span className="playing-indicator" aria-hidden="true">♫</span><div><strong>Playing now</strong><p>{nowPlaying.title} — {nowPlaying.artist}</p></div></section>}
+  {nowPlaying&&<section className="now-playing-banner" role="status"><span className="playing-indicator" aria-hidden="true">♫</span><div><strong>Playing now</strong><p>{nowPlaying.title} — {nowPlaying.artist}</p><PlaybackProgress status={statuses[nowPlaying.id]}/></div></section>}
   {playingNext&&<section className="now-playing-banner playing-next-banner"><span className="playing-indicator" aria-hidden="true">♪</span><div><strong>Up next</strong><p>{playingNext.title} — {playingNext.artist}</p><small>Queue order may change during the show.</small></div></section>}
  </div>
  {showLimit?.enabled&&<p className="hour-limit-notice" role="status">One-hour show · {showLimit.checkingLengths?"Requests pause while Songbook confirms song lengths.":showLimit.remainingSeconds===0?"The show is full. Enjoy the performance!":`${formatDuration(showLimit.remainingSeconds)} available for requests. Songs must fit the remaining time.`}</p>}

@@ -6,7 +6,7 @@ import { currentShow } from './show';
 import { includeRequesterNamesInSay } from './request-settings';
 import { playbackState,livePlayback,waitingForSong,announcementText,sayAnnouncement,restorePlaybackForRefresh } from './playback';
 const headers={'Cache-Control':'no-store'};
-export const playbackEventSchema=z.object({action:z.enum(['start','state']).default('start'),eventId:z.string().uuid(),showId:z.string().min(1).max(100),file:z.string().trim().min(1).max(500).optional(),startedAt:z.number().int(),playing:z.boolean().optional()});
+export const playbackEventSchema=z.object({action:z.enum(['start','state']).default('start'),eventId:z.string().uuid(),showId:z.string().min(1).max(100),file:z.string().trim().min(1).max(500).optional(),startedAt:z.number().int(),playing:z.boolean().optional(),positionSeconds:z.unknown().optional(),durationSeconds:z.unknown().optional(),location:z.unknown().optional()});
 export async function acceptPlaybackEvent(e:z.infer<typeof playbackEventSchema>){
  const now=Date.now();
  if(Math.abs(now-e.startedAt)>60000||e.showId!==await currentShow())return Response.json({error:'Stale show or event'},{status:409,headers});

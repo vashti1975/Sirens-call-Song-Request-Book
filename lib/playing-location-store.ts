@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import type { LocationSettings, PlayingLocation } from "./playing-location";
 
+import {companionLocation,locationOptIn,setLocationOptIn} from "./companion-telemetry";
 const shortText = (length: number) => z.string().trim().max(length).refine(value => !/[\u0000-\u001f\u007f]/.test(value));
 export const playingLocationSchema = z.object({
   kind: z.enum(["city", "venue", "text"]), performanceType: z.enum(["popup", "venue"]).optional(), name: shortText(120).refine(Boolean),
@@ -15,8 +16,8 @@ export const playingLocationSchema = z.object({
 // Independent settings in the existing key/value store survive new-show resets.
 export async function currentPlayingLocation(): Promise<PlayingLocation | null> {
   const row = await env.DB!.prepare("SELECT show_id AS value FROM show_state WHERE id='playing-location'").first<{value: string}>();
-  if (!row) return null;
-  try { return playingLocationSchema.parse(JSON.parse(row.value)); } catch { return null; }
+  if (!row) return companionLocation();
+  try { return playingLocationSchema.parse(JSON.parse(row.value)); } catch { return companionLocation(); }
 }
 
 export async function locationSettings(): Promise<LocationSettings> {
@@ -24,10 +25,11 @@ export async function locationSettings(): Promise<LocationSettings> {
   const venues = results.flatMap(row => {
     try { return [{id: row.id.slice("playing-venue:".length), location: playingLocationSchema.parse(JSON.parse(row.value))}]; } catch { return []; }
   }).sort((a, b) => a.location.name.localeCompare(b.location.name));
-  return {current: await currentPlayingLocation(), venues};
+  return {current: await currentPlayingLocation(), venues,...(await locationOptIn()?{autoLocation:true}:{})};
 }
 
 export async function setPlayingLocation(location: PlayingLocation | null) {
+  if(!location)await setLocationOptIn(false);
   await env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('playing-location',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(JSON.stringify(location)).run();
 }
 

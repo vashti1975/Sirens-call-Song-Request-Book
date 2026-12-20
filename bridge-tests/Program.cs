@@ -1,5 +1,6 @@
 using SongbookSync;
 MidiBardReaderTests.Run();
+PerformanceTelemetryTests.Run();
 var keepalive=new ConnectionHeartbeat();
 if(!keepalive.Due(0)||keepalive.Due(2000)||!keepalive.Due(10000))throw new Exception("Idle keepalive must be bounded to ten seconds");
 keepalive.Contact(16000);

@@ -840,3 +840,7 @@ body{background-color:var(--page);color:var(--text)}
  .listener-page .listener-song-actions .request-button{flex:1;min-height:44px}
  .quick-genres button{min-height:42px}
 }
+
+.playback-progress{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap}
+.playback-progress progress{flex:1;min-width:5rem;max-width:16rem;height:.45rem;accent-color:#78cdd4}
+.playback-progress small{font-variant-numeric:tabular-nums}

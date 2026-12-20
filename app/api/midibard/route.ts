@@ -6,13 +6,14 @@ import {apiAnnouncementForCompanion} from '../../../lib/midibard-api-announcemen
 import {releaseStalledApiConnection} from '../../../lib/midibard-api-health';
 import {acceptCompanionPlaybackEvent} from '../../../lib/midibard-companion';
 import {touchCompanionConnection} from '../../../lib/connection-state';
+import {recordCompanionTelemetry,shareCompanionLocation} from '../../../lib/companion-telemetry';
 const headers={'Cache-Control':'no-store'};
 export const dynamic='force-dynamic';
 export async function GET(request:Request){
  if(!await authorized(request))return Response.json({error:'Invalid connection key'},{status:401,headers});
  await env.DB!.prepare("UPDATE midibard_connection SET last_seen=? WHERE id='owner'").bind(Date.now()).run();
  await touchCompanionConnection();
- return Response.json({showId:await currentShow()},{headers});
+ return Response.json({showId:await currentShow(),...(await shareCompanionLocation()?{shareLocation:true}:{})},{headers});
 }
 export async function POST(request:Request){
  if(!await authorized(request))return Response.json({error:'Invalid connection key'},{status:401,headers});
@@ -24,6 +25,13 @@ export async function POST(request:Request){
  await releaseStalledApiConnection();
  const api=await env.DB!.prepare("SELECT active FROM midibard_api_playback WHERE id='owner'").first<{active:number}>();
  const response=await (api?.active?apiAnnouncementForCompanion(parsed.data):acceptCompanionPlaybackEvent(parsed.data));
- if(response.ok)await touchCompanionConnection();
+ if(response.ok){
+  await touchCompanionConnection();
+  // Telemetry is optional; do not break a successful announcement.
+  try{
+   await recordCompanionTelemetry(parsed.data);
+   if(await shareCompanionLocation())return Response.json({...await response.clone().json() as Record<string,unknown>,shareLocation:true},{headers});
+  }catch{}
+ }
  return response;
 }

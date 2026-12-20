@@ -15,6 +15,7 @@ import { createRequestRefresh } from "../lib/request-refresh";
 import MidiBardSync from "./midibard-sync";
 import OwnerFeedback from "./owner-feedback";
 import SongTimings from "./song-timings";
+import PlaybackProgress from "./playback-progress";
 import OwnerPlayingLocation from "./owner-playing-location";
 import {formatDuration,parseDuration} from "../lib/durations";
 import type {ShowBudget} from "../lib/show-budget";
@@ -60,7 +61,7 @@ export default function Home() {
   const [includeRequesterNames,setIncludeRequesterNames]=useState<boolean|null>(null);
   const [nameSettingBusy,setNameSettingBusy]=useState(false);
   const [showBudget,setShowBudget]=useState<ShowBudget|null>(null);
-  const [statuses,setStatuses]=useState<Record<string,{requested:boolean;played:boolean}>>({});
+  const [statuses,setStatuses]=useState<Record<string,{requested:boolean;played:boolean;playing?:boolean;positionSeconds?:number;durationSeconds?:number}>>({});
   const [resetShow,setResetShow]=useState(false);
   const [confirmTotalsReset,setConfirmTotalsReset]=useState(false),[totalsResetError,setTotalsResetError]=useState("");
   const totalsResetOperation=useRef("");
@@ -86,7 +87,7 @@ export default function Home() {
     await catalogRefresh.run(async signal => {
       const response=await fetchWithTimeout("/api/manage?mode=live&revision="+ownerCatalogRevision.current,{cache:"no-store",signal});
       if(!response.ok) throw new Error("Could not load your songs and requests.");
-      return await response.json() as {catalogRevision:string;connectionStatus:ConnectionStatus;holidays:HolidaySettings;songs?:Song[];counts:{songId:string;total:number}[];totalRequests:number;queue:QueueRequest[];statuses:Record<string,{requested:boolean;played:boolean}>;requestsOpen:boolean;includeRequesterNames:boolean;showBudget:ShowBudget};
+      return await response.json() as {catalogRevision:string;connectionStatus:ConnectionStatus;holidays:HolidaySettings;songs?:Song[];counts:{songId:string;total:number}[];totalRequests:number;queue:QueueRequest[];statuses:Record<string,{requested:boolean;played:boolean;playing?:boolean;positionSeconds?:number;durationSeconds?:number}>;requestsOpen:boolean;includeRequesterNames:boolean;showBudget:ShowBudget};
     }, data => {
       ownerCatalogRevision.current=data.catalogRevision;
       setConnectionStatus(data.connectionStatus);setConnectionStale(false);
@@ -241,6 +242,7 @@ export default function Home() {
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
         <OwnerPlayingLocation onActiveChange={setLocationActive}/>
+        {songs.filter(song=>statuses[song.id]?.playing).slice(0,1).map(song=><section className="now-playing-banner" key={song.id}><div><strong>Playing now</strong><p>{song.title} — {song.artist}</p><PlaybackProgress status={statuses[song.id]}/></div></section>)}
         <div className="owner-reminders">
         <ApiPerformanceReminder requestsOpen={requestsOpen} locationActive={locationActive} status={connectionStatus} stale={connectionStale} showReset={showReset} onSetup={()=>{openTools("setup");requestAnimationFrame(()=>document.getElementById("owner-connection-settings")?.scrollIntoView({block:"start",behavior:"smooth"}));}}/>
         {queueLoaded&&(queue.length>0||Object.values(statuses).some(status=>status.requested||status.played)||!!(showBudget&&(showBudget.totalSeconds>0||showBudget.unknownPlayed||showBudget.unknownQueued)))&&<section className="api-performance-reminder show-clear-reminder" aria-label="End of show reminder"><span role="status">Clear after show</span><button type="button" className="edit-button" disabled={queueBusy||requestGateBusy} onClick={()=>setResetShow(true)}>Clear show</button></section>}
