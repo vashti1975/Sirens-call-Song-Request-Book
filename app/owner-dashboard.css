@@ -66,3 +66,18 @@
 @media(pointer:coarse){.owner-dashboard .owner-reminders button{min-height:44px}}
 
 .queue-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.queue-title-row>button:first-child{min-width:0}.queue-song .copy-request-title{display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid currentColor;border-radius:6px;font-size:12px;line-height:1.2;white-space:nowrap;color:#aed8e2;flex:none}.copy-request-title:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Live connection controls stay above the queue; advanced tools never hide status. */
+.owner-dashboard .owner-connection-hub{border:1px solid #4d4a68;border-radius:12px;background:#1a2437;padding:12px 14px;margin:0 0 12px}
+.connection-hub-header,.connection-hub-actions,.connection-api-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.connection-hub-header{justify-content:space-between}
+.connection-hub-status{color:#d6e7ff;line-height:1.45}
+.connection-hub-status strong.is-working{color:#b9efdf}
+.connection-hub-status small,.connection-api-actions small{font-size:13px;color:#c2cedf}
+.connection-api-actions{margin-top:8px}
+.connection-hub-message{font-size:13px;margin:6px 0 0}
+.owner-dashboard .owner-connection-hub button{min-height:38px;margin:0}
+.owner-dashboard .owner-connection-hub .midibard-sync{margin:12px 0 0;padding:12px}
+.owner-dashboard .owner-connection-hub [hidden]{display:none!important}
+.owner-dashboard .owner-connection-hub h3{font-size:16px;margin:0 0 8px}
+@media(pointer:coarse){.owner-dashboard .owner-connection-hub button{min-height:44px}}

@@ -6,7 +6,7 @@ import {join} from 'node:path';
 
 const dir=mkdtempSync(join(tmpdir(),'midibard-ui-'));
 const saved={fetch:globalThis.fetch,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval};
-let slots=[],cursor=0,effects=[],tree,timer,dashboard=false,settingsVisible=true;
+let slots=[],cursor=0,effects=[],tree,timer,dashboard=false,settingsVisible=true,quickAccess=false;
 const hooks={
  useState(initial){const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],next=>{slots[i]=typeof next==='function'?next(slots[i]):next;}];},
  useRef(initial){const i=cursor++;return slots[i]??=( {current:initial} );},
@@ -36,7 +36,7 @@ globalThis.fetch=async(_url,options)=>{
 try{
  await build({entryPoints:['app/midibard-api.tsx'],bundle:true,platform:'node',format:'esm',jsx:'automatic',outfile:join(dir,'panel.mjs'),plugins:[{name:'hooks',setup(b){b.onResolve({filter:/^react\/jsx-runtime$/},()=>({path:'jsx',namespace:'jsx'}));b.onLoad({filter:/.*/,namespace:'jsx'},()=>({contents:'export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment=Symbol.for("test.fragment");'}));b.onResolve({filter:/^react$/},()=>({path:'hooks',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'export const {useState,useRef,useEffect}=globalThis.UI_TEST_HOOKS;'}));}}]});
  const {default:Panel}=await import(join(dir,'panel.mjs'));
- function render(){cursor=0;effects=[];tree=Panel({onChange:()=>{},dashboard,settingsVisible,onOpenSetup:()=>{settingsVisible=true;}});for(const effect of effects)effect();}
+ function render(){cursor=0;effects=[];tree=Panel({onChange:()=>{},dashboard,settingsVisible,quickAccess,onOpenSetup:()=>{settingsVisible=true;}});for(const effect of effects)effect();}
  async function settle(){for(let i=0;i<8;i++){await new Promise(resolve=>setImmediate(resolve));render();}}
  function nodes(node){if(!node||typeof node!=='object')return [];if(Array.isArray(node))return node.flatMap(child=>nodes(child));return [node,...nodes(node.props?.children)];}
  function label(node){if(node==null||typeof node==='boolean')return '';if(typeof node!=='object')return String(node);if(Array.isArray(node))return node.map(label).join('');return label(node.props?.children);}
@@ -100,7 +100,21 @@ try{
  assert.deepEqual(calls.slice(beforeBrowse),['playlists','playlist','import-lengths']);
  button('Close playlist tools').props.onClick();await settle();
  assert.equal(button('Connect API').props.disabled,false);
- button('Forget details').props.onClick();await settle();assert.equal(draft,null);assert.equal(button('Connect API').props.disabled,true);
+ // Owner quick controls remain accessible while advanced settings are closed.
+ quickAccess=true;settingsVisible=false;render();
+ assert(nodes(tree).find(node=>node.props?.id==='owner-connection-settings').props.hidden);
+ assert.equal(button('Connect API').props.disabled,false);
+ const beforeQuick=calls.length;button('Connect API').props.onClick();await settle();
+ assert.deepEqual(calls.slice(beforeQuick),['connect','playlists'],'one click reconnects from the saved token');
+ assert(!nodes(tree).some(node=>node.props?.['aria-label']==='MidiBard playback controls'),'quick owner panel does not expose game playback controls');
+ assert(nodes(tree).find(node=>node.props?.id==='owner-connection-settings').props.hidden,'reconnection keeps advanced settings closed');
+ button('Stop API updates').props.onClick();await settle();
+ assert.equal(JSON.parse(draft).token,'fixture-token','switching to companion keeps the saved tunnel details');
+ settingsVisible=true;render();button('Forget details').props.onClick();await settle();assert.equal(draft,null);
+ settingsVisible=false;render();const beforeMissing=calls.length;button('Connect API').props.onClick();render();
+ assert.equal(calls.length,beforeMissing,'missing credentials open settings without making a request');
+ assert.equal(nodes(tree).find(node=>node.props?.id==='owner-connection-settings').props.hidden,false);
+ console.log('Passed: one-click quick API connection, stop, saved credentials and settings opening.');
  console.log('Passed: playlist selection waits for polling, retries retain errors, imports survive navigation, automatic work never starts music, and explicit play distinguishes Alpha ensemble/solo/loaded responses; temporary failures retry, fallback stops polling, and saved details survive switching modes.');
 }finally{
  for(const slot of slots)slot?.cleanup?.();

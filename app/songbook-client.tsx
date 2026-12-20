@@ -3,8 +3,6 @@ import {startPolling,fetchWithTimeout} from "../lib/adaptive-poll";
 import BackupControls from "./backup-controls";
 import CopySongName from "./copy-song-name";
 import Modal from "./modal";
-import ApiPerformanceReminder from "./api-performance-reminder";
-import OwnerConnectionStatus from "./owner-connection-status";
 import type {ConnectionStatus} from "../lib/connection-status";
 import { useRequestAlert } from "./use-request-alert";
 import "./owner-dashboard.css";
@@ -41,14 +39,11 @@ export default function Home() {
   const toolsRef=useRef<HTMLDetailsElement>(null);
   function openTools(view:"songs"|"setup"|"comments"){if(toolsRef.current)toolsRef.current.open=true;setOwnerView(view);}
   const [feedbackCount,setFeedbackCount]=useState(0);
-  const [setupCount,setSetupCount]=useState(0);
   const [connectionStatus,setConnectionStatus]=useState<ConnectionStatus|null>(null),[connectionStale,setConnectionStale]=useState(false);
   const [songs, setSongs] = useState<Song[]>([]);
   const [requestCounts, setRequestCounts] = useState<Record<string,number>>({});
   const [queue,setQueue]=useState<QueueRequest[]>([]);
   const [requestsOpen,setRequestsOpen]=useState<boolean|null>(null);
-  const [locationActive,setLocationActive]=useState<boolean|null>(null);
-  const [showReset,setShowReset]=useState(0);
   const [holidayState,setHolidayState]=useState<HolidaySettings|null>(null);
   const [holidayBusy,setHolidayBusy]=useState(false);
   const [holidayError,setHolidayError]=useState("");
@@ -153,7 +148,7 @@ export default function Home() {
   async function startNewShow(){
     if(!beginQueueChange())return;
     let updated=false;
-    try{const r=await fetch("/api/manage",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reset-show"})});if(!r.ok)throw new Error("Could not reset the show. Please try again.");setLastPlayed(null);setQueue([]);setResetShow(false);setShowReset(value=>value+1);setMessage("New show started. Listener labels and request list are clear; lifetime totals are saved.");updated=true;}
+    try{const r=await fetch("/api/manage",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"reset-show"})});if(!r.ok)throw new Error("Could not reset the show. Please try again.");setLastPlayed(null);setQueue([]);setResetShow(false);setMessage("New show started. Listener labels and request list are clear; lifetime totals are saved.");updated=true;}
     catch(e){setQueueError(e instanceof Error?e.message:"Unable to reset show");}finally{endQueueChange(updated);}
   }
   async function resetAllRequestTotals(){
@@ -241,14 +236,14 @@ export default function Home() {
       <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><a className="request-link" href="/requests" target="_blank" rel="noreferrer">Open listener page</a></div></header>
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
-        <OwnerPlayingLocation onActiveChange={setLocationActive}/>
+        <OwnerPlayingLocation/>
         {songs.filter(song=>statuses[song.id]?.playing).slice(0,1).map(song=><section className="now-playing-banner" key={song.id}><div><strong>Playing now</strong><p>{song.title} — {song.artist}</p><PlaybackProgress status={statuses[song.id]}/></div></section>)}
         <div className="owner-reminders">
-        <ApiPerformanceReminder requestsOpen={requestsOpen} locationActive={locationActive} status={connectionStatus} stale={connectionStale} showReset={showReset} onSetup={()=>{openTools("setup");requestAnimationFrame(()=>document.getElementById("owner-connection-settings")?.scrollIntoView({block:"start",behavior:"smooth"}));}}/>
         {queueLoaded&&(queue.length>0||Object.values(statuses).some(status=>status.requested||status.played)||!!(showBudget&&(showBudget.totalSeconds>0||showBudget.unknownPlayed||showBudget.unknownQueued)))&&<section className="api-performance-reminder show-clear-reminder" aria-label="End of show reminder"><span role="status">Clear after show</span><button type="button" className="edit-button" disabled={queueBusy||requestGateBusy} onClick={()=>setResetShow(true)}>Clear show</button></section>}
         </div>
         {queueError&&<p className="feedback" role="alert">{queueError} <button onClick={refreshCatalog}>Try again</button></p>}
         {message&&!editor&&<p className="feedback" role="status">{message}</p>}
+        <MidiBardSync songs={songs} onChange={refreshCatalog} connectionStatus={connectionStatus} connectionStale={connectionStale}/>
         <section id="request-queue" className="request-queue" aria-labelledby="queue-title">
           <div className="queue-heading"><div><div className="section-overline">OWNER · LIVE REQUESTS</div><h2 id="queue-title">Request list <span>{queue.length}</span></h2><p>Oldest first{queueUpdated&&` · Updated ${queueUpdated}`}</p></div><div className="queue-actions"><button className="edit-button" onClick={refreshCatalog}>Refresh now</button></div></div>
           <div className="owner-request-controls" role="group" aria-label="Request settings">
@@ -277,18 +272,16 @@ export default function Home() {
           <small>Only you can see this list. Clearing played requests keeps your lifetime request totals.</small>
         </section>
         <details ref={toolsRef} className="owner-tools">
-          <summary>More tools <span>Songs, setup &amp; comments{setupCount>0?` · ${setupCount} to match`:''}{feedbackCount>0?` · ${feedbackCount} comments`:''}</span></summary>
+          <summary>More tools <span>Songs, maintenance &amp; comments{feedbackCount>0?` · ${feedbackCount} comments`:''}</span></summary>
           <div className="owner-tools-content">
         <nav className="owner-navigation" aria-label="Owner sections" onKeyDown={event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const buttons=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));const index=buttons.indexOf(document.activeElement as HTMLButtonElement);if(index<0)return;event.preventDefault();const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(index+(event.key==="ArrowRight"?1:-1)+buttons.length)%buttons.length;buttons[next].focus();buttons[next].click();}}>
           <button aria-pressed={ownerView==="songs"} aria-controls="owner-panel-songs" onClick={()=>setOwnerView("songs")}><ListMusic size={18}/><span>Songs</span></button>
-          <button aria-pressed={ownerView==="setup"} aria-controls="owner-panel-setup owner-connection-settings" onClick={()=>setOwnerView("setup")}><Settings2 size={18}/><span>Setup</span>{setupCount>0&&<b title="Songs waiting for a match">{setupCount}</b>}</button>
+          <button aria-pressed={ownerView==="setup"} aria-controls="owner-panel-setup" onClick={()=>setOwnerView("setup")}><Settings2 size={18}/><span>Maintenance</span></button>
           <button aria-pressed={ownerView==="comments"} aria-controls="owner-panel-comments" onClick={()=>setOwnerView("comments")}><MessageSquare size={18}/><span>Comments</span>{feedbackCount>0&&<b>{feedbackCount}</b>}</button>
         </nav>
-        {ownerView==="setup"&&<OwnerConnectionStatus status={connectionStatus} stale={connectionStale} onSetup={()=>openTools("setup")}/>}
-        <MidiBardSync songs={songs} onChange={refreshCatalog} ownerView={ownerView} onOpenSetup={()=>setOwnerView("setup")} onAttentionChange={setSetupCount}/>
         <section id="owner-panel-setup" className="owner-panel owner-settings" aria-label="Show settings" hidden={ownerView!=="setup"}>
           <OwnerAppearance/>
-          <section className="owner-settings-card"><div className="owner-card-heading"><h2>Show settings</h2><p>Show controls and song lengths are above your request list.</p></div>
+          <section className="owner-settings-card"><div className="owner-card-heading"><h2>Maintenance</h2><p>Backups and lifetime request totals.</p></div>
           </section>
           <BackupControls/><details className="owner-maintenance"><summary>Maintenance <span>Request totals &amp; housekeeping</span></summary><div><p>Reset lifetime request counts for every song. You’ll review a confirmation before anything changes.</p><button type="button" className="edit-button" disabled={queueBusy||!queueLoaded} onClick={()=>{totalsResetOperation.current=crypto.randomUUID();setTotalsResetError("");setConfirmTotalsReset(true);}}>Reset request totals</button><p className="owner-muted">Your private lifetime request total: <strong>{totalRequests}</strong></p></div></details>
         </section>
