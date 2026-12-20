@@ -81,3 +81,8 @@
 .owner-dashboard .owner-connection-hub [hidden]{display:none!important}
 .owner-dashboard .owner-connection-hub h3{font-size:16px;margin:0 0 8px}
 @media(pointer:coarse){.owner-dashboard .owner-connection-hub button{min-height:44px}}
+
+.connection-mode-label{font-size:13px;font-weight:650;color:#c2cedf}
+.status-command{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+.status-command code{user-select:all;font-size:14px;color:#c9f5e9;background:#111b2a;padding:6px 8px;border-radius:6px}
+.owner-dashboard .connection-api-actions{border-top:1px solid #4d4a68;padding-top:9px}

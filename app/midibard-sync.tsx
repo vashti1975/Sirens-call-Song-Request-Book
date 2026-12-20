@@ -2,12 +2,14 @@
 import {useEffect,useState} from 'react';
 import './sync-controls.css';
 import MidiBardApi from './midibard-api';
+import CopyStatusCommand from './copy-status-command';
 import type {ConnectionStatus} from '../lib/connection-status';
 import type {Song} from '../lib/songs';
 const installerFeed='https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json';
 type State={connection:null|{paired:number;lastSeen:number|null;lastFile:string|null;lastMatch:string|null;lastIgnored:boolean;refresh:null|{requestedAt:number;confirmedAt:number|null}};unmatched:{id:string;file:string}[];matches:{fileKey:string;songId:string;file:string}[];ignored:{fileKey:string;file:string}[];matchedSongCount:number};
 export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAttentionChange,connectionStatus,connectionStale=false}:{songs:Song[];onChange:()=>void;ownerView?:string;onOpenSetup?:()=>void;onAttentionChange?:(count:number)=>void;connectionStatus?:ConnectionStatus|null;connectionStale?:boolean}){
  const [expanded,setExpanded]=useState(false);
+ const [apiExpanded,setApiExpanded]=useState(false);
  const quick=connectionStatus!==undefined;
  const [choices,setChoices]=useState<Record<string,string>>({});
  const [state,setState]=useState<State|null>(null),[token,setToken]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false);
@@ -17,16 +19,17 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
  async function action(body:object){setBusy(true);setError('');try{const r=await fetch('/api/midibard/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json() as {error?:string;token?:string};if(!r.ok)throw Error(data.error||'Connection update failed');if(data.token){setToken(data.token);setCopied(false);}if('action' in body&&body.action==='disconnect')setToken('');await refresh();onChange();}catch(e){setError(String(e));}finally{setBusy(false);}}
  const connectionRefresh=state?.connection?.refresh;
  const refreshPending=!!connectionRefresh&&connectionRefresh.confirmedAt===null;
- const refreshButton=state?.connection?.paired?<button type="button" className="edit-button" disabled={busy} onClick={()=>void action({action:'refresh'})}>{busy?'Reconnecting…':'Reconnect companion'}</button>:<button type="button" className="edit-button" disabled={!state||busy} onClick={()=>setExpanded(true)}>Pair companion</button>;
+ const refreshButton=state?.connection?.paired?<button type="button" className="edit-button" disabled={busy} onClick={()=>void action({action:'refresh'})}>{busy?'Reconnecting…':'Reconnect normal'}</button>:<button type="button" className="edit-button" disabled={!state||busy} onClick={()=>setExpanded(true)}>Pair normal MidiBard</button>;
  const label=connectionStale?'Checking playback connection':connectionStatus?.label||'Checking playback connection';
  const MatchPanel=quick?'section':'details';
  return <section className={quick?'owner-connection-hub':'sync-wrapper'} aria-label={quick?'MidiBard connection':undefined}>
- {quick&&<div className="connection-hub-header"><div className="connection-hub-status"><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-connection-settings owner-companion-settings" onClick={()=>setExpanded(value=>!value)}>{expanded?'Close settings':'Connection settings'}{state&&state.unmatched.length>0?' · '+state.unmatched.length+' to match':''}</button></div></div>}
+ {quick&&<div className="connection-hub-header"><div className="connection-hub-status"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{connectionStatus?.source==='api'?'Live sync: ':''}{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)}>{expanded?'Close normal settings':'Normal connection settings'}{state&&state.unmatched.length>0?' · '+state.unmatched.length+' to match':''}</button></div></div>}
+ {quick&&<CopyStatusCommand/>}
  {quick&&error&&<p className="connection-hub-message" role="alert">{error}</p>}
  {quick&&refreshPending&&<p className="connection-hub-message" role="status">Waiting for the companion. Keep MidiBard and the companion enabled; your key stays saved.</p>}
- <MidiBardApi onChange={onChange} dashboard={quick||!!ownerView} settingsVisible={quick?expanded:!ownerView||ownerView==='setup'} compactPlayer={false} onOpenSetup={quick?()=>setExpanded(true):onOpenSetup} quickAccess={quick} serverApiSelected={connectionStatus?.source==='api'}/>
+
  <MatchPanel id={quick?'owner-companion-settings':undefined} className="midibard-sync companion-matches" hidden={quick?!expanded:!!ownerView&&ownerView!=='setup'}>
-  {quick?<h3>Companion &amp; song matches {state&&<small>{state.matchedSongCount} of {songs.length} matched</small>}</h3>:<summary>Saved matches &amp; companion settings <span>{refreshPending?'Waiting for refresh':state?.connection?.lastSeen?'Connection received':state?.connection?.paired?'Waiting for companion':'Set up automatic played labels'}{state&&<> · {state.matchedSongCount} of {songs.length} songs matched · {state.matches?.length||0} saved filenames{state.unmatched.length>0&&<> · {state.unmatched.length} to match</>}</>}</span></summary>}
+  {quick?<h3>Normal connection &amp; song matches {state&&<small>{state.matchedSongCount} of {songs.length} matched</small>}</h3>:<summary>Saved matches &amp; companion settings <span>{refreshPending?'Waiting for refresh':state?.connection?.lastSeen?'Connection received':state?.connection?.paired?'Waiting for companion':'Set up automatic played labels'}{state&&<> · {state.matchedSongCount} of {songs.length} songs matched · {state.matches?.length||0} saved filenames{state.unmatched.length>0&&<> · {state.unmatched.length} to match</>}</>}</span></summary>}
   <div className="midibard-content" role="region" aria-label="MidiBard Sync controls" tabIndex={0}>
    {quick&&connectionStatus?.detail&&<p>{connectionStatus.detail}</p>}{quick&&connectionStatus?.diagnostic&&<p className="connection-diagnostic">Last connection issue: {connectionStatus.diagnostic.message}</p>}
    <p><strong>Dalamud installer</strong> — Install <strong>Siren's call Song Request Book</strong> through <code>/xlplugins</code> using the repository URL in Install companion &amp; help. The companion sends automatic /s announcements and live Playing now labels. Install it on your lead bard only.</p>
@@ -86,13 +89,15 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
      <li>Open <code>/xlplugins</code>, find <strong>Siren's call Song Request Book</strong>, and install it.</li>
      <li>When switching from Dev Tools, disable the development copy and remove its <strong>Dev Plugin Locations</strong> entry before enabling the installed copy. Keep your saved configuration. Siren's call Song Request Book retains its existing key and command when the configuration is present.</li>
      <li>Keep MidiBard 2 or MidiBard 2 Alpha enabled. Only run one companion on your lead bard. After updating, start a new song and check <code>/tramaticsync status</code> for the detected playback source. Your saved key stays the same.</li>
-     <li>For first-time pairing, generate a connection key below and paste the command into game chat. Use Reconnect companion for an existing connection.</li>
+     <li>For first-time pairing, generate a connection key below and paste the command into game chat. Use Reconnect normal for an existing connection.</li>
     </ol>
-    <p>For connection trouble, use <strong>Reconnect companion</strong> to return playback updates to your paired companion, including when API mode is interrupted. Your existing key, saved matches, ignored songs, and requests stay saved. This works with your current companion; no download is needed.</p>
+    <p>For connection trouble, use <strong>Reconnect normal</strong> to return playback updates to your paired companion, including when API mode is interrupted. Your existing key, saved matches, ignored songs, and requests stay saved. This works with your current companion; no download is needed.</p>
     <p><small>Last contact shows the last successful contact, not a live connection check. Use <code>/tramaticsync status</code> in game to check the companion.</small></p>
    </details>
    {error&&<p role="alert">{error}</p>}
    <p><small>Start new show / reset clears the show’s played labels. The connection, filename matches, and ignored songs stay saved.</small></p>
   </div>
- </MatchPanel></section>;
+ </MatchPanel>
+ <MidiBardApi onChange={onChange} dashboard={quick||!!ownerView} settingsVisible={quick?apiExpanded:!ownerView||ownerView==='setup'} compactPlayer={false} onOpenSetup={quick?()=>setApiExpanded(true):onOpenSetup} onToggleSettings={quick?()=>setApiExpanded(v=>!v):undefined} quickAccess={quick} serverApiSelected={connectionStatus?.source==='api'}/>
+ </section>;
 }
