@@ -101,3 +101,10 @@
 .match-attention-content .sync-match{margin:8px 0}
 .match-attention-content select{max-width:100%;width:100%}
 @media(pointer:coarse){.owner-dashboard .match-attention>summary{min-height:44px}}
+
+/* Keep connection controls one click away without covering the live request queue. */
+.owner-dashboard .owner-connection-hub .connection-hub-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:38px;padding:0;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer}
+.connection-hub-toggle .connection-hub-status{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.connection-hub-chevron{flex:none;width:9px;height:9px;border-right:2px solid #c2cedf;border-bottom:2px solid #c2cedf;transform:rotate(45deg);margin-right:4px}
+.connection-hub-toggle[aria-expanded="true"] .connection-hub-chevron{transform:rotate(225deg)}
+#owner-connection-controls:not([hidden]){margin-top:10px;padding-top:10px;border-top:1px solid #4d4a68}

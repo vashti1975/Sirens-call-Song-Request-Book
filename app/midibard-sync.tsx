@@ -8,6 +8,7 @@ import type {Song} from '../lib/songs';
 const installerFeed='https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json';
 type State={connection:null|{paired:number;lastSeen:number|null;lastFile:string|null;lastMatch:string|null;lastIgnored:boolean;refresh:null|{requestedAt:number;confirmedAt:number|null}};unmatched:{id:string;file:string}[];matches:{fileKey:string;songId:string;file:string}[];ignored:{fileKey:string;file:string}[];matchedSongCount:number};
 export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAttentionChange,connectionStatus,connectionStale=false}:{songs:Song[];onChange:()=>void;ownerView?:string;onOpenSetup?:()=>void;onAttentionChange?:(count:number)=>void;connectionStatus?:ConnectionStatus|null;connectionStale?:boolean}){
+ const [hubOpen,setHubOpen]=useState(false);
  const [expanded,setExpanded]=useState(false);
  const [apiExpanded,setApiExpanded]=useState(false);
  const quick=connectionStatus!==undefined;
@@ -38,12 +39,10 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
     </div>)}
    </section>:null;
  return <section className={quick?'owner-connection-hub':'sync-wrapper'} aria-label={quick?'MidiBard connection':undefined}>
- {quick&&<div className="connection-hub-header"><div className="connection-hub-status"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{connectionStatus?.source==='api'?'Live sync: ':''}{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)}>{expanded?'Close normal settings':'Normal connection settings'}</button></div></div>}
+ {quick&&<button type="button" className="connection-hub-toggle" aria-expanded={hubOpen} aria-controls="owner-connection-controls" onClick={()=>setHubOpen(v=>!v)}><span className="connection-hub-status"><span className="connection-mode-label">MidiBard connections</span><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{connectionStatus?.source==='api'?'Live sync: ':''}{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</span><span aria-hidden="true" className="connection-hub-chevron"/></button>}
+ <div id={quick?'owner-connection-controls':undefined} hidden={quick&&!hubOpen}>
+ {quick&&<div className="connection-hub-header"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)}>{expanded?'Close normal settings':'Normal connection settings'}</button></div></div>}
  {quick&&<CopyStatusCommand/>}
- {quick&&!!state?.unmatched.length&&<details className="match-attention" aria-label="Songs waiting for a match">
-  <summary><strong role="status">{state.unmatched.length===1?'1 song needs matching':state.unmatched.length+' songs need matching'}</strong><span className="match-attention-file" title={state.unmatched[0].file}>{state.unmatched[0].file}{state.unmatched.length>1?' +'+(state.unmatched.length-1)+' more':''}</span><span className="match-attention-action">Match or ignore</span></summary>
-  <div className="match-attention-content">{matchForm}</div>
- </details>}
  {quick&&error&&<p className="connection-hub-message" role="alert">{error}</p>}
  {quick&&refreshPending&&<p className="connection-hub-message" role="status">Waiting for the companion. Keep MidiBard and the companion enabled; your key stays saved.</p>}
 
@@ -105,5 +104,10 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
   </div>
  </MatchPanel>
  <MidiBardApi onChange={onChange} dashboard={quick||!!ownerView} settingsVisible={quick?apiExpanded:!ownerView||ownerView==='setup'} compactPlayer={false} onOpenSetup={quick?()=>setApiExpanded(true):onOpenSetup} onToggleSettings={quick?()=>setApiExpanded(v=>!v):undefined} quickAccess={quick} serverApiSelected={connectionStatus?.source==='api'}/>
+ </div>
+ {quick&&!!state?.unmatched.length&&<details className="match-attention" aria-label="Songs waiting for a match">
+  <summary><strong role="status">{state.unmatched.length===1?'1 song needs matching':state.unmatched.length+' songs need matching'}</strong><span className="match-attention-file" title={state.unmatched[0].file}>{state.unmatched[0].file}{state.unmatched.length>1?' +'+(state.unmatched.length-1)+' more':''}</span><span className="match-attention-action">Match or ignore</span></summary>
+  <div className="match-attention-content">{matchForm}</div>
+ </details>}
  </section>;
 }

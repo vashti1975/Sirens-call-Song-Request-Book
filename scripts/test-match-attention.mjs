@@ -29,7 +29,14 @@ try{
  const alert=()=>nodes(tree).find(node=>node.props?.className==='match-attention');
  const button=(label)=>{const found=nodes(alert()).find(node=>node.type==='button'&&text(node)===label);assert(found,label);return found};
  render();await settle();assert.equal(alert(),undefined,'no alert for saved matches alone');
+ const hub=()=>nodes(tree).find(node=>node.props?.id==='owner-connection-controls');
+ const toggle=()=>nodes(tree).find(node=>node.props?.className==='connection-hub-toggle');
+ assert(hub().props.hidden,'connection controls closed by default');
+ assert(text(toggle()).includes('Companion connected'),'status visible when closed');
+ toggle().props.onClick();render();assert(!hub().props.hidden,'one click opens all connection controls');
+ toggle().props.onClick();render();assert(hub().props.hidden,'one click closes controls again');
  pending=[{id:'new',file:'Unrecognized Octet.mid'},{id:'solo',file:'Solo.mid'}];await poll();await settle();
+ assert(hub().props.hidden,'unmatched song does not open connections');assert(!nodes(hub()).includes(alert()),'match alert remains outside collapsed connection controls');
  assert.equal(alert().type,'details');assert(!alert().props.open,'never opens itself over the request queue');
  assert(text(alert()).includes('2 songs need matching'));assert(text(alert()).includes('Unrecognized Octet.mid'));
  assert(nodes(tree).find(node=>node.props?.id==='owner-companion-settings').props.hidden,'normal settings stay closed');
