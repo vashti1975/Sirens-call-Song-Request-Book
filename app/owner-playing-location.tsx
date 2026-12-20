@@ -15,6 +15,7 @@ export default function OwnerPlayingLocation({onActiveChange}:{onActiveChange?:(
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const operation = useRef(false);
+  const loaded = useRef(false);
   const locationActive=settings===null?null:!!settings.current;
   useEffect(()=>{if(locationActive!==null)onActiveChange?.(locationActive);},[locationActive,onActiveChange]);
   async function load() {
@@ -22,14 +23,30 @@ export default function OwnerPlayingLocation({onActiveChange}:{onActiveChange?:(
       const response = await fetch("/api/location", {cache: "no-store"});
       if (!response.ok) throw new Error("Couldn’t load your location settings. Try again.");
       const data = await response.json() as LocationSettings;
-      setSettings(data); setError("");
+      loaded.current=true; setSettings(data); setError("");
       if (data.current) {
         setDraft(toDraft(data.current));
         setVenueId(data.venues.find(venue => JSON.stringify(venue.location) === JSON.stringify(data.current))?.id ?? "");
       }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t load location settings."); }
   }
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    let pending=false;
+    async function refresh(){
+      if(document.hidden||operation.current||pending)return;
+      pending=true;
+      if(!loaded.current){try{await load();}finally{pending=false;}return;}
+      try{
+        const r=await fetch("/api/location/current",{cache:"no-store"});
+        if(r.ok){const {location}=await r.json() as {location:PlayingLocation|null};if(!operation.current)setSettings(prev=>prev?{...prev,current:location}:prev)}
+      }catch{}finally{pending=false;}
+    }
+    const timer=setInterval(refresh,15000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+  }, []);
   function update(key: keyof Draft, value: string) { setDraft(previous => ({...previous, [key]: value})); setNotice(""); }
   function chooseCity(index: number) {
     const city = cityLocations[index];

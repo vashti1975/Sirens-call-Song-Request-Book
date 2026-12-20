@@ -91,6 +91,15 @@ try{
  assert.equal(JSON.parse(draft).token,'fixture-token','manual API stop keeps connection details too');
  assert.equal(button('Connect API').props.disabled,false);
  assert.equal(calls.filter(action=>['play','load-song','ready-check'].includes(action)).length,automaticPlayCount,'recovery and reconnection cannot start music');
+ const beforeBrowse=calls.length;
+ button('Import lengths only').props.onClick();await settle();
+ assert.deepEqual(calls.slice(beforeBrowse),['playlists'],'read-only mode never activates API playback');
+ assert(!timer,'read-only mode never polls or reserves live playback');
+ nodes(tree).find(node=>node.type==='select').props.onChange({target:{value:'1'}});await settle();
+ button('Load song lengths').props.onClick();await settle();
+ assert.deepEqual(calls.slice(beforeBrowse),['playlists','playlist','import-lengths']);
+ button('Close playlist tools').props.onClick();await settle();
+ assert.equal(button('Connect API').props.disabled,false);
  button('Forget details').props.onClick();await settle();assert.equal(draft,null);assert.equal(button('Connect API').props.disabled,true);
  console.log('Passed: playlist selection waits for polling, retries retain errors, imports survive navigation, automatic work never starts music, and explicit play distinguishes Alpha ensemble/solo/loaded responses; temporary failures retry, fallback stops polling, and saved details survive switching modes.');
 }finally{

@@ -76,8 +76,12 @@ export async function POST(request:Request){
   }
   if(action==='connect'||action==='status'){
    const status=apiStatusSchema.parse(await callMidiBard(connection,'/api/v1/status'));
+   const previous=await memory();
    await synchronize(status,new URL(connection.url).origin,action==='connect');
-   await renewApiConnection();
+   // A tunnel may return successful but frozen playback snapshots. Do not
+   // renew API ownership indefinitely while the reported song clock stalls.
+   const current=status.playback.nowPlaying;
+   if(action==='connect'||status.playback.state!=='playing'||!current||previous?.remoteId!==current.playbackId||previous.positionMs!==current.positionMs||previous.state!=='playing')await renewApiConnection();
    return Response.json(status,{headers});
   }
   if(action==='playlists')return Response.json(apiPlaylistsSchema.parse(await callMidiBard(connection,'/api/v1/playlists')),{headers});

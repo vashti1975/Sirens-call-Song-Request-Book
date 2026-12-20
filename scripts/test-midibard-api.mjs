@@ -242,5 +242,17 @@ await POST(request({action:'connect'}));
 beforeRun=text=>{if(text.startsWith('INSERT INTO midibard_api_playback')){beforeRun=null;sql.exec("UPDATE midibard_api_playback SET active=0 WHERE id='owner'");}};
 await POST(request({action:'status'}));assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);
 console.log('Passed: first-song fallback, stale-event isolation, takeover without tunnel access, stale-tab exclusion, ongoing-song deduplication, late-request preservation, pause/resume/replay and companion refresh without re-pairing.');
+// A reachable tunnel with a frozen clock must not monopolize playback.
+await POST(request({action:'connect'}));
+status.playback.state='playing';
+status.playback.nowPlaying.positionMs=7000;
+await POST(request({action:'status'}));
+const oldHealth=Date.now()-31000;
+await statement("UPDATE midibard_api_health SET last_seen=?").bind(oldHealth).run();
+assert.equal((await POST(request({action:'status'}))).status,200);
+assert.equal((await statement("SELECT last_seen FROM midibard_api_health").first()).last_seen,oldHealth,'frozen playback does not renew the API lease');
+localEvent={...localEvent,eventId:crypto.randomUUID(),file:status.playback.nowPlaying.fileName};
+await collect({action:'state'});
+assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0,'companion takes over despite successful frozen status responses');
 globalThis.fetch=nativeFetch;
 console.log('Passed: official API contract, owner/CSRF protection, tunnel validation, private Bearer auth, length rounding, saved/ignored/ambiguous matches, longest arrangement, one-hour budget, live start/pause/resume/replay, deduplication, control handles, reconnection and disconnect.');
