@@ -108,3 +108,11 @@
 .connection-hub-chevron{flex:none;width:9px;height:9px;border-right:2px solid #c2cedf;border-bottom:2px solid #c2cedf;transform:rotate(45deg);margin-right:4px}
 .connection-hub-toggle[aria-expanded="true"] .connection-hub-chevron{transform:rotate(225deg)}
 #owner-connection-controls:not([hidden]){margin-top:10px;padding-top:10px;border-top:1px solid #4d4a68}
+
+/* Visual performance controls: semantic status, visible labels, consistent icons. */
+.owner-dashboard :is(.request-link,.queue-heading h2,.queue-heading .edit-button,.request-gate strong,.show-clear-reminder span,.show-clear-reminder button,.connection-hub-actions button,.connection-mode-label){display:inline-flex;align-items:center;gap:7px}
+.owner-dashboard .queue-show-controls [aria-pressed="true"],.owner-dashboard .queue-show-controls [aria-checked="true"]{border-color:#6cc9ab;background:#20443c;color:#d8ffec}
+.owner-dashboard .request-gate.is-open{border-color:#6cc9ab;color:#b9efdf}.owner-dashboard .request-gate.is-closed{border-color:#d88b8b;color:#ffd1d1}
+.owner-dashboard .connection-indicator{display:inline-flex;align-items:center;flex:none}.connection-indicator.ready{color:#a7f0d2}.connection-indicator.waiting{color:#ffdf9b}.connection-indicator.offline{color:#ffb5bb}
+.owner-dashboard .owner-tools>summary>svg{vertical-align:middle;margin-right:5px;color:#d7baff}
+.owner-dashboard .match-attention>summary>svg{flex:none}

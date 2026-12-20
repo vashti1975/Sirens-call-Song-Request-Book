@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
+import {Radio,RadioTower,WifiOff,AlertCircle,Music2,RefreshCw,Settings2} from 'lucide-react';
 import './sync-controls.css';
 import MidiBardApi from './midibard-api';
 import CopyStatusCommand from './copy-status-command';
@@ -20,7 +21,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
  async function action(body:object){setBusy(true);setError('');try{const r=await fetch('/api/midibard/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json() as {error?:string;token?:string};if(!r.ok)throw Error(data.error||'Connection update failed');if(data.token){setToken(data.token);setCopied(false);}if('action' in body&&body.action==='disconnect')setToken('');await refresh();onChange();}catch(e){setError(String(e));}finally{setBusy(false);}}
  const connectionRefresh=state?.connection?.refresh;
  const refreshPending=!!connectionRefresh&&connectionRefresh.confirmedAt===null;
- const refreshButton=state?.connection?.paired?<button type="button" className="edit-button" disabled={busy} onClick={()=>void action({action:'refresh'})}>{busy?'Reconnecting…':'Reconnect normal'}</button>:<button type="button" className="edit-button" disabled={!state||busy} onClick={()=>setExpanded(true)}>Pair normal MidiBard</button>;
+ const refreshButton=state?.connection?.paired?<button type="button" className="edit-button" disabled={busy} onClick={()=>void action({action:'refresh'})} ><RefreshCw size={16} aria-hidden="true"/>{busy?'Reconnecting…':'Reconnect normal'}</button>:<button type="button" className="edit-button" disabled={!state||busy} onClick={()=>setExpanded(true)}>Pair normal MidiBard</button>;
  const label=connectionStale?'Checking playback connection':connectionStatus?.label||'Checking playback connection';
  const MatchPanel=quick?'section':'details';
  const matchForm=!!state?.unmatched.length?<section aria-labelledby="sync-match-title">
@@ -39,9 +40,9 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
     </div>)}
    </section>:null;
  return <section className={quick?'owner-connection-hub':'sync-wrapper'} aria-label={quick?'MidiBard connection':undefined}>
- {quick&&<button type="button" className="connection-hub-toggle" aria-expanded={hubOpen} aria-controls="owner-connection-controls" onClick={()=>setHubOpen(v=>!v)}><span className="connection-hub-status"><span className="connection-mode-label">MidiBard connections</span><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{connectionStatus?.source==='api'?'Live sync: ':''}{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</span><span aria-hidden="true" className="connection-hub-chevron"/></button>}
+ {quick&&<button type="button" className="connection-hub-toggle" aria-expanded={hubOpen} aria-controls="owner-connection-controls" onClick={()=>setHubOpen(v=>!v)}><span className="connection-hub-status"><span className="connection-mode-label"><Radio size={19} aria-hidden="true"/> MidiBard connections</span><span className={'connection-indicator '+(!connectionStale&&connectionStatus?.state==='working'?'ready':!connectionStale&&connectionStatus?.state==='disconnected'?'offline':'waiting')} aria-hidden="true">{!connectionStale&&connectionStatus?.state==='working'?<RadioTower size={17}/>:!connectionStale&&connectionStatus?.state==='disconnected'?<WifiOff size={17}/>:<AlertCircle size={17}/>}</span><strong role="status" className={connectionStatus?.state==='working'&&!connectionStale?'is-working':''}>{connectionStatus?.source==='api'?'Live sync: ':''}{label}</strong>{connectionStatus?.lastSeen&&<small> · {new Date(connectionStatus.lastSeen).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'})}</small>}</span><span aria-hidden="true" className="connection-hub-chevron"/></button>}
  <div id={quick?'owner-connection-controls':undefined} hidden={quick&&!hubOpen}>
- {quick&&<div className="connection-hub-header"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)}>{expanded?'Close normal settings':'Normal connection settings'}</button></div></div>}
+ {quick&&<div className="connection-hub-header"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)} ><Settings2 size={16} aria-hidden="true"/>{expanded?'Close normal settings':'Normal connection settings'}</button></div></div>}
  {quick&&<CopyStatusCommand/>}
  {quick&&error&&<p className="connection-hub-message" role="alert">{error}</p>}
  {quick&&refreshPending&&<p className="connection-hub-message" role="status">Waiting for the companion. Keep MidiBard and the companion enabled; your key stays saved.</p>}
@@ -106,7 +107,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
  <MidiBardApi onChange={onChange} dashboard={quick||!!ownerView} settingsVisible={quick?apiExpanded:!ownerView||ownerView==='setup'} compactPlayer={false} onOpenSetup={quick?()=>setApiExpanded(true):onOpenSetup} onToggleSettings={quick?()=>setApiExpanded(v=>!v):undefined} quickAccess={quick} serverApiSelected={connectionStatus?.source==='api'}/>
  </div>
  {quick&&!!state?.unmatched.length&&<details className="match-attention" aria-label="Songs waiting for a match">
-  <summary><strong role="status">{state.unmatched.length===1?'1 song needs matching':state.unmatched.length+' songs need matching'}</strong><span className="match-attention-file" title={state.unmatched[0].file}>{state.unmatched[0].file}{state.unmatched.length>1?' +'+(state.unmatched.length-1)+' more':''}</span><span className="match-attention-action">Match or ignore</span></summary>
+  <summary><Music2 size={19} aria-hidden="true"/><strong role="status">{state.unmatched.length===1?'1 song needs matching':state.unmatched.length+' songs need matching'}</strong><span className="match-attention-file" title={state.unmatched[0].file}>{state.unmatched[0].file}{state.unmatched.length>1?' +'+(state.unmatched.length-1)+' more':''}</span><span className="match-attention-action">Match or ignore</span></summary>
   <div className="match-attention-content">{matchForm}</div>
  </details>}
  </section>;

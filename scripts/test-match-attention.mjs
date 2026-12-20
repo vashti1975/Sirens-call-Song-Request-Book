@@ -17,8 +17,8 @@ globalThis.fetch=async(_url,options)=>{
 };
 try{
  await build({entryPoints:['app/midibard-sync.tsx'],bundle:true,platform:'node',format:'esm',jsx:'automatic',outfile:join(dir,'panel.mjs'),plugins:[{name:'mocks',setup(b){
- b.onResolve({filter:/^(react|react\/jsx-runtime|\.\/midibard-api|\.\/copy-status-command)$/},a=>({path:a.path,namespace:'mock'}));
- b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='react'?'export const {useState,useEffect}=globalThis.MATCH_HOOKS':a.path==='react/jsx-runtime'?'export const jsx=(type,props)=>({type,props}),jsxs=jsx,Fragment=Symbol.for("fragment")':'export default function Stub(){return null}'}));
+ b.onResolve({filter:/^(react|react\/jsx-runtime|lucide-react|\.\/midibard-api|\.\/copy-status-command)$/},a=>({path:a.path,namespace:'mock'}));
+ b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='react'?'export const {useState,useEffect}=globalThis.MATCH_HOOKS':a.path==='react/jsx-runtime'?'export const jsx=(type,props)=>({type,props}),jsxs=jsx,Fragment=Symbol.for("fragment")':a.path==='lucide-react'?'export const Radio="Radio",RadioTower="RadioTower",WifiOff="WifiOff",AlertCircle="AlertCircle",Music2="Music2",RefreshCw="RefreshCw",Settings2="Settings2"':'export default function Stub(){return null}'}));
  }}]});
  const {default:Panel}=await import(join(dir,'panel.mjs'));
  const props={songs:[{id:'a',title:'Song',artist:'Artist',set:'Rock'}],onChange:()=>{},connectionStatus:{state:'working',source:'companion',label:'Companion connected'}};

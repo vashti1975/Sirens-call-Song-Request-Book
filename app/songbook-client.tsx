@@ -18,7 +18,7 @@ import OwnerPlayingLocation from "./owner-playing-location";
 import {formatDuration,parseDuration} from "../lib/durations";
 import type {ShowBudget} from "../lib/show-budget";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
+import { Bell, BellOff, Mic, RefreshCw, RotateCcw, Volume2, Globe, Inbox, ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
 import { compare, findSongs, setNames, type Song, type SortField } from "../lib/songs";
 
 import { holidays, musicSections, type MusicSection, type HolidaySettings } from "../lib/holiday-types";
@@ -233,36 +233,36 @@ export default function Home() {
   return <div className={`songbook owner-dashboard ${current ? "has-current" : ""}`}>
     <button className="skip-link" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>Skip to songs</button>
     <div className="main-shell">
-      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><a className="request-link" href="/requests" target="_blank" rel="noreferrer">Open listener page</a></div></header>
+      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><a className="request-link" href="/requests" target="_blank" rel="noreferrer"><Globe size={17} aria-hidden="true"/> Listener page</a></div></header>
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
         <OwnerPlayingLocation/>
         {songs.filter(song=>statuses[song.id]?.playing).slice(0,1).map(song=><section className="now-playing-banner" key={song.id}><div><strong>Playing now</strong><p>{song.title} — {song.artist}</p><PlaybackProgress status={statuses[song.id]}/></div></section>)}
         <div className="owner-reminders">
-        {queueLoaded&&(queue.length>0||Object.values(statuses).some(status=>status.requested||status.played)||!!(showBudget&&(showBudget.totalSeconds>0||showBudget.unknownPlayed||showBudget.unknownQueued)))&&<section className="api-performance-reminder show-clear-reminder" aria-label="End of show reminder"><span role="status">Clear after show</span><button type="button" className="edit-button" disabled={queueBusy||requestGateBusy} onClick={()=>setResetShow(true)}>Clear show</button></section>}
+        {queueLoaded&&(queue.length>0||Object.values(statuses).some(status=>status.requested||status.played)||!!(showBudget&&(showBudget.totalSeconds>0||showBudget.unknownPlayed||showBudget.unknownQueued)))&&<section className="api-performance-reminder show-clear-reminder" aria-label="End of show reminder"><span role="status"><RotateCcw size={16} aria-hidden="true"/> Clear after show</span><button type="button" className="edit-button" disabled={queueBusy||requestGateBusy} onClick={()=>setResetShow(true)}><RotateCcw size={15} aria-hidden="true"/> Clear show</button></section>}
         </div>
         {queueError&&<p className="feedback" role="alert">{queueError} <button onClick={refreshCatalog}>Try again</button></p>}
         {message&&!editor&&<p className="feedback" role="status">{message}</p>}
         <MidiBardSync songs={songs} onChange={refreshCatalog} connectionStatus={connectionStatus} connectionStale={connectionStale}/>
         <section id="request-queue" className="request-queue" aria-labelledby="queue-title">
-          <div className="queue-heading"><div><div className="section-overline">OWNER · LIVE REQUESTS</div><h2 id="queue-title">Request list <span>{queue.length}</span></h2><p>Oldest first{queueUpdated&&` · Updated ${queueUpdated}`}</p></div><div className="queue-actions"><button className="edit-button" onClick={refreshCatalog}>Refresh now</button></div></div>
+          <div className="queue-heading"><div><h2 id="queue-title"><Inbox size={23} aria-hidden="true"/> Request list <span>{queue.length}</span></h2><p>Oldest first{queueUpdated&&` · Updated ${queueUpdated}`}</p></div><div className="queue-actions"><button className="edit-button" onClick={refreshCatalog}><RefreshCw size={16} aria-hidden="true"/> Refresh</button></div></div>
           <div className="owner-request-controls" role="group" aria-label="Request settings">
           <div className={`request-gate ${requestsOpen===false?"is-closed":"is-open"}`} title="Open or close incoming song requests. Waiting requests stay in your list.">
-            <div role="status" aria-live="polite"><strong>{requestsOpen===null?"Requests…":requestsOpen?"Requests open":"Requests closed"}</strong></div>
+            <div role="status" aria-live="polite"><strong>{requestsOpen===false?<LockKeyhole size={18} aria-hidden="true"/>:<UnlockKeyhole size={18} aria-hidden="true"/>}{requestsOpen===null?"Requests…":requestsOpen?"Requests open":"Requests closed"}</strong></div>
             <button className="request-gate-button" aria-label={requestsOpen===false?"Reopen requests":"Close requests"} disabled={requestsOpen===null||requestGateBusy} onClick={toggleRequests}>{requestsOpen===false?<UnlockKeyhole size={14}/>:<LockKeyhole size={14}/>}<span>{requestGateBusy?"Saving…":requestsOpen===false?"Reopen":"Close"}</span></button>
           </div>
 
           </div>
           <div className="queue-show-controls" role="group" aria-label="Request sound alerts">
-            <button type="button" className="edit-button" aria-pressed={requestAlert.enabled} onClick={requestAlert.toggle}>{requestAlert.enabled?"Sound alerts: On":"Enable sound"}</button>
-            <button type="button" className="edit-button" disabled={!requestAlert.enabled} onClick={requestAlert.test}>Test sound</button>
+            <button type="button" className="edit-button" aria-pressed={requestAlert.enabled} onClick={requestAlert.toggle}>{requestAlert.enabled?<Bell size={17} aria-hidden="true"/>:<BellOff size={17} aria-hidden="true"/>}{requestAlert.enabled?"Sound: On":"Sound: Off"}</button>
+            <button type="button" className="edit-button" disabled={!requestAlert.enabled} onClick={requestAlert.test}><Volume2 size={16} aria-hidden="true"/> Test sound</button>
             <label>Alert volume <input type="range" aria-label="Request alert volume" min="0.1" max="1" step="0.05" value={requestAlert.volume} onChange={event=>requestAlert.changeVolume(Number(event.target.value))}/></label>
           </div>
           <p role="status">{requestAlert.error || (requestAlert.enabled?"Listening for new requests, including while you’re in the game. Keep this owner tab open and unmuted.":"Enable sound once after opening this page to hear new requests while you’re in the game.")}</p>
           <div className="queue-show-controls" role="group" aria-label="Show controls">
             <button type="button" className="edit-button" role="switch" aria-label="Limit show to one hour" aria-checked={showBudget?.enabled===true} disabled={!showBudget||queueBusy} onClick={toggleHourLimit}><Clock3 size={14}/>1-hour limit: {showBudget?.enabled?"On":"Off"}</button>
-            <button type="button" className="edit-button" role="switch" aria-label="Include requester names in say announcements" aria-checked={includeRequesterNames===true} disabled={includeRequesterNames===null||nameSettingBusy||queueBusy} onClick={toggleRequesterNames}>Names in /s: {nameSettingBusy?"Saving…":includeRequesterNames===null?"Loading…":includeRequesterNames?"On":"Off"}</button>
-            <button type="button" className="edit-button" disabled={queueBusy} onClick={()=>setResetShow(true)}>Start new show / Clear</button>
+            <button type="button" className="edit-button" role="switch" aria-label="Include requester names in say announcements" aria-checked={includeRequesterNames===true} disabled={includeRequesterNames===null||nameSettingBusy||queueBusy} onClick={toggleRequesterNames}><Mic size={17} aria-hidden="true"/> Names in /s: {nameSettingBusy?"Saving…":includeRequesterNames===null?"Loading…":includeRequesterNames?"On":"Off"}</button>
+            <button type="button" className="edit-button" disabled={queueBusy} onClick={()=>setResetShow(true)}><RotateCcw size={17} aria-hidden="true"/> Start new show / Clear</button>
           </div>
           {showBudget&&<SongTimings known={showBudget.knownSongs} total={songs.length} onChange={refreshCatalog}/>}
           {showBudget?.enabled&&<div className="show-time-summary" role="status"><p><strong>{formatDuration(showBudget.totalSeconds)} / 60:00</strong> · {formatDuration(showBudget.playedSeconds)} played + {formatDuration(showBudget.queuedSeconds)} waiting · {formatDuration(showBudget.remainingSeconds)} free</p>{!!(showBudget.unknownPlayed||showBudget.unknownQueued)&&<p>Requests are paused: {showBudget.unknownPlayed} played and {showBudget.unknownQueued} waiting songs need a length or a MidiBard match.</p>}{showBudget.totalSeconds>3600&&<p>Over the hour by {formatDuration(showBudget.totalSeconds-3600)}. New requests are blocked; your waiting list is kept.</p>}<small>Includes non-requested music. Start a new show to reset the total.</small></div>}
@@ -272,7 +272,7 @@ export default function Home() {
           <small>Only you can see this list. Clearing played requests keeps your lifetime request totals.</small>
         </section>
         <details ref={toolsRef} className="owner-tools">
-          <summary>More tools <span>Songs, maintenance &amp; comments{feedbackCount>0?` · ${feedbackCount} comments`:''}</span></summary>
+          <summary><Settings2 size={18} aria-hidden="true"/> More tools <span>Songs, maintenance &amp; comments{feedbackCount>0?` · ${feedbackCount} comments`:''}</span></summary>
           <div className="owner-tools-content">
         <nav className="owner-navigation" aria-label="Owner sections" onKeyDown={event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;const buttons=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button"));const index=buttons.indexOf(document.activeElement as HTMLButtonElement);if(index<0)return;event.preventDefault();const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(index+(event.key==="ArrowRight"?1:-1)+buttons.length)%buttons.length;buttons[next].focus();buttons[next].click();}}>
           <button aria-pressed={ownerView==="songs"} aria-controls="owner-panel-songs" onClick={()=>setOwnerView("songs")}><ListMusic size={18}/><span>Songs</span></button>
