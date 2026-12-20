@@ -64,3 +64,5 @@
 .api-performance-dismissed{border-color:#66617b;background:#252337;color:#d5c9df}
 .show-clear-reminder{border-color:#9a8b59;background:#322b24;color:#ffe2a6}
 @media(pointer:coarse){.owner-dashboard .owner-reminders button{min-height:44px}}
+
+.queue-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.queue-title-row>button:first-child{min-width:0}.queue-song .copy-request-title{display:inline-flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid currentColor;border-radius:6px;font-size:12px;line-height:1.2;white-space:nowrap;color:#aed8e2;flex:none}.copy-request-title:focus-visible{outline:2px solid currentColor;outline-offset:2px}
