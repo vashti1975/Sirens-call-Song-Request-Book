@@ -5,7 +5,11 @@ import {currentShow} from './show';
 import {playbackState,livePlayback,sayAnnouncement,playbackLeaseMs} from './playback';
 
 const headers={'Cache-Control':'no-store'};
-const filename=(value:string)=>value.replace(/^.*[\\/]/,'').normalize('NFC').toLowerCase();
+import {fileKey} from './midibard';
+
+// The API and companion can differ in extension, punctuation and Unicode normalization.
+// Keep band-size and arrangement words intact; never match on title alone.
+const sameFile=(left:string,right:string)=>{const key=fileKey(left);return !!key&&key===fileKey(right);};
 const quiet=()=>Response.json({ok:true,matched:false,announcement:null,deliveryOnly:true},{headers});
 
 // The installed v1.3.4 companion already sends /s safely and remembers which
@@ -19,7 +23,7 @@ export async function apiAnnouncementForCompanion(event:z.infer<typeof playbackE
  if(event.playing===false)return quiet();
  const api=await env.DB!.prepare("SELECT event_id AS eventId,show_id AS showId,state,position_ms AS positionMs FROM midibard_api_playback WHERE id='owner' AND active=1").first<{eventId:string|null;showId:string;state:string;positionMs:number}>();
  const state=await playbackState();
- if(!api?.eventId||api.showId!==event.showId||api.state!=='playing'||state?.eventId!==api.eventId||!livePlayback(state,event.showId,now)||filename(state.fileName)!==filename(event.file))return quiet();
+ if(!api?.eventId||api.showId!==event.showId||api.state!=='playing'||state?.eventId!==api.eventId||!livePlayback(state,event.showId,now)||!sameFile(state.fileName,event.file))return quiet();
  if(!state.announcement)return quiet();
  // One local playback owns delivery for one API performance. Retries by that
  // same companion remain possible; another companion or a stale replay cannot

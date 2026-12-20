@@ -139,6 +139,9 @@ assert.equal((await collect({action:'state'})).announcement,named,'retry is avai
 assert.equal((await collect({eventId:crypto.randomUUID()})).announcement,null,'a second companion cannot announce the same API performance');
 assert.equal((await collect({file:'different.mid'})).announcement,null,'file must match the current API playback');
 assert.equal((await collect({file:'C:\\Music\\'+status.playback.nowPlaying.fileName.toUpperCase()})).announcement,named,'Windows basename and letter case are supported');
+assert.equal((await collect({file:status.playback.nowPlaying.fileName.replace(/\.mid$/i,'')})).announcement,named,'extensionless display name can collect the same announcement');
+assert.equal((await collect({file:status.playback.nowPlaying.fileName.replace(' - ',' ♫ — ')})).announcement,named,'formatting differences preserve file identity');
+assert.equal((await collect({file:status.playback.nowPlaying.fileName.replace(/\.mid$/i,' - Solo Tramatic.mid')})).announcement,null,'different band arrangements cannot claim chat');
 assert.equal((await collect({playing:false,action:'state'})).announcement,null);
 assert.deepEqual(await statement('SELECT * FROM midibard_playback').first(),apiBefore,'companion stop and heartbeat cannot change API playback');
 assert.equal((await statement("SELECT played_at FROM listener_requests WHERE id='late-request'").first()).played_at,null,'chat delivery cannot complete newer requests');

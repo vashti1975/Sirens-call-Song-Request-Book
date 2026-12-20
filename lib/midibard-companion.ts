@@ -3,7 +3,11 @@ import type {z} from 'zod';
 import {acceptPlaybackEvent,playbackEventSchema} from './midibard-event';
 import {playbackState} from './playback';
 
-const filename=(value:string)=>value.replace(/^.*[\\/]/,'').normalize('NFC').toLowerCase();
+import {fileKey} from './midibard';
+
+// The API and companion can differ in extension, punctuation and Unicode normalization.
+// Keep band-size and arrangement words intact; never match on title alone.
+const sameFile=(left:string,right:string)=>{const key=fileKey(left);return !!key&&key===fileKey(right);};
 
 // Keep the performance identity when an API song continues through the
 // companion. Its local ID is different, but it is still the same performance.
@@ -12,7 +16,7 @@ export async function acceptCompanionPlaybackEvent(event:z.infer<typeof playback
  if(!claim&&event.file&&event.playing!==false){
   const api=await env.DB!.prepare("SELECT p.event_id AS eventId,p.show_id AS showId,h.last_seen AS lastSeen FROM midibard_api_playback p LEFT JOIN midibard_api_health h ON h.id=p.id WHERE p.id='owner'").first<{eventId:string|null;showId:string;lastSeen:number|null}>();
   const state=await playbackState();
-  if(api?.eventId&&api.showId===event.showId&&state?.eventId===api.eventId&&state.showId===event.showId&&Math.max(state.updatedAt,api.lastSeen||0)>=Date.now()-60000&&filename(state.fileName)===filename(event.file)){
+  if(api?.eventId&&api.showId===event.showId&&state?.eventId===api.eventId&&state.showId===event.showId&&Math.max(state.updatedAt,api.lastSeen||0)>=Date.now()-60000&&sameFile(state.fileName,event.file)){
    await env.DB!.prepare('INSERT OR IGNORE INTO midibard_api_announcements(api_event_id,companion_event_id,show_id,created_at) VALUES(?,?,?,?)').bind(api.eventId,event.eventId,event.showId,Date.now()).run();
    claim=await env.DB!.prepare('SELECT api_event_id AS apiEventId FROM midibard_api_announcements WHERE companion_event_id=? AND show_id=?').bind(event.eventId,event.showId).first<{apiEventId:string}>();
   }
