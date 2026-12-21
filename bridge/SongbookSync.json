@@ -1,7 +1,7 @@
 {
   "Author": "Siren's Call",
   "Name": "Siren's call Song Request Book",
-  "Description": "Connects MidiBard 2 (standard or Zune Alpha) to your song request book. Syncs playback, marks requests played, shows Playing now, and optionally announces titles, artists and request credits in /s. Install only on your lead bard. Requires a hosted songbook and a private pairing key. Reads song duration and live progress and optionally shares in-game performance location without the Alpha API.",
+  "Description": "Connects MidiBard 2 (standard or Zune Alpha) to your song request book. Syncs playback, marks requests played, shows Playing now, and optionally announces titles, artists and request credits in /s. Install only on your lead bard. Requires a hosted songbook and a private pairing key. Reads song duration and live progress and optionally shares in-game performance location without the Alpha API. Reports your current FFXIV world and zone privately for pop-up performances; no MidiBard API or saved pin needed.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "Punchline": "Live song status and automatic say announcements.",

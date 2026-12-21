@@ -26,6 +26,8 @@ public sealed class Plugin : IDalamudPlugin {
  readonly IObjectTable objects;
  readonly IDataManager dataManager;
  volatile bool shareLocation;
+ DateTime nextLocationPoll=DateTime.MinValue;
+ volatile bool locationBusy;
  readonly HttpClient http=new(){Timeout=TimeSpan.FromSeconds(10)};
  readonly CancellationTokenSource stop=new();
  readonly PlaybackTracker tracker=new();
@@ -57,7 +59,7 @@ public sealed class Plugin : IDalamudPlugin {
  void Baseline(){try{var snapshot=Playback();tracker.Baseline(snapshot?.Playing==true?snapshot.Playback:null);}catch{playbackSource="Playback interface could not be read.";tracker.Baseline(null);}}
  void Command(string command,string args){
   args=args.Trim();
-  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.7] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
+  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.8] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
   if(args=="announcements on"||args=="announcements off"){announcements=args.EndsWith(" on");Save();chat.Print("["+DisplayName+"] Say announcements "+(announcements?"on.":"off."));return;}
   if(args=="disconnect"){shareLocation=false;token="";File.Delete(configPath);Baseline();status="Disconnected.";chat.Print("["+DisplayName+"] "+status);return;}
 #if TRAMATIC_COMPANION
@@ -68,7 +70,29 @@ public sealed class Plugin : IDalamudPlugin {
   Endpoint=new Uri(target.GetLeftPart(UriPartial.Authority)+"/api/midibard").AbsoluteUri;shareLocation=false;token=pair[1];Save();Baseline();
   status="Paired locally. Checking songbook connection…";chat.Print("["+DisplayName+"] "+status);_=Send(null);
  }
+ record GameLocation(string Character,string Text);
+ GameLocation? ReadLocation(){
+  var character=objects.LocalPlayer?.Name.TextValue;
+  if(!client.IsLoggedIn||string.IsNullOrWhiteSpace(character))return null;
+  var text=PerformanceLocation.Read(objects,dataManager,client);
+  return string.IsNullOrWhiteSpace(text)?null:new(character,text);
+ }
+ void PollLocation(){
+  if(locationBusy||token.Length==0||Endpoint.Length==0||DateTime.UtcNow<nextLocationPoll)return;
+  nextLocationPoll=DateTime.UtcNow.AddSeconds(10);
+  GameLocation? location;try{location=ReadLocation();}catch{location=null;}
+  _=SendLocation(location);
+ }
+ async Task SendLocation(GameLocation? location){
+  locationBusy=true;
+  try{
+   using var req=new HttpRequestMessage(HttpMethod.Post,Endpoint.TrimEnd('/')+"/location"){Content=JsonContent.Create(new{location})};
+   req.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+   using var response=await http.SendAsync(req,stop.Token);
+  }catch{}finally{locationBusy=false;}
+ }
  void Update(IFramework f){
+  PollLocation();
   if(DateTime.UtcNow<nextPoll||busy||token.Length==0||Endpoint.Length==0)return;
   nextPoll=DateTime.UtcNow.AddSeconds(2);
   try{

@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, MapPin, Shuffle } from "lucide-react";
 import { cityLocations, locationText, parseMapPin, textPlayingLocation, type LocationSettings, type PlayingLocation } from "../lib/playing-location";
-import { readApiDraft } from "../lib/midibard-session";
 
 type Draft = Omit<PlayingLocation, "x" | "y"> & {x: string; y: string};
 const emptyDraft: Draft = {kind: "city", name: cityLocations[0].name, zone: cityLocations[0].zone, dataCenter: "", world: "", address: "", x: "", y: ""};
@@ -64,20 +63,18 @@ export default function OwnerPlayingLocation({onActiveChange}:{onActiveChange?:(
     const next = readPin();
     if (next) { setDraft(next); setPin(""); setError(""); setNotice("Pin added to the draft. Choose Save & show location to share it."); }
   }
-  async function useMidiBardLocation() {
+  async function useGameLocation(quiet=false) {
     if (operation.current) return;
-    const connection = readApiDraft();
-    if (!connection?.url || !connection.token) { setError("Enter your MidiBard tunnel address and token in Setup first. You can also choose Simple text and type your location."); return; }
     operation.current = true; setBusy(true); setError(""); setNotice("");
     try {
-      const response = await fetch("/api/midibard/native", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "location", connection}), cache: "no-store"});
-      const data = await response.json() as {location?: string | null; error?: string};
-      if (!response.ok) throw new Error(data.error || "Couldn’t read MidiBard’s location.");
-      if (!data.location) throw new Error("No location is saved in MidiBard yet. In its Remote Control settings, use the pin beside Performance location, then try again. You can also type it here.");
-      setDraft({...toDraft(textPlayingLocation(data.location)), performanceType: draft.performanceType ?? "popup"}); setVenueId(""); setPin("");
-      setNotice("MidiBard location added. Review it, then choose Save & show location. It stays as posted until you change or hide it.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Couldn’t read MidiBard’s location."); }
-    finally { operation.current = false; setBusy(false); }
+      const response=await fetch("/api/midibard/location",{cache:"no-store"});
+      if(!response.ok)throw new Error("Couldn’t read your Companion location.");
+      const {detected}=await response.json() as {detected:{character:string;location:PlayingLocation}|null};
+      if(!detected)throw new Error("Live game location unavailable. Update and enable the paired Songbook Companion on your lead bard, or enter a location manually.");
+      setDraft(toDraft(detected.location));setVenueId("");setPin("");
+      setNotice("Detected from "+detected.character+". Review, then Save & show location.");
+    } catch(cause){if(!quiet)setError(cause instanceof Error?cause.message:"Game location unavailable.");}
+    finally {operation.current=false;setBusy(false);}
   }
   async function write(action: "show" | "hide" | "save-venue" | "delete-venue" | "set-auto") {
     if (operation.current || !settings) return;
@@ -111,9 +108,9 @@ export default function OwnerPlayingLocation({onActiveChange}:{onActiveChange?:(
       <fieldset disabled={busy}>
         <label><input type="checkbox" checked={!!settings.autoLocation} onChange={()=>void write("set-auto")}/> Automatically share in-game performance location</label>
         <p className="location-help">Works with the updated companion, with or without the Alpha API. Only while a matched song is playing and requests are open. Manual locations take priority. Turn this off for casual playing.</p>
-        <div className="location-midibard"><button type="button" onClick={() => void useMidiBardLocation()}>Use MidiBard location</button><p className="location-help">Use the pin beside Performance location in MidiBard’s Remote Control settings, then bring that saved text here. Review it before showing listeners. You can also type a simple location below.</p></div>
-        <label className="performance-label-editor">Performance label<select value={draft.performanceType ?? (draft.kind === "venue" ? "venue" : "popup")} onChange={event => update("performanceType", event.target.value)}><option value="popup">Pop-up performance</option><option value="venue">At a venue</option></select></label>
-        <div className="location-presets"><label>Location type<select value={draft.kind} onChange={event => {setDraft(event.target.value === "text" ? toDraft(textPlayingLocation("")) : {...emptyDraft, kind: event.target.value as Draft["kind"], performanceType: event.target.value === "venue" ? "venue" : "popup", name: event.target.value === "venue" ? "" : emptyDraft.name, zone: event.target.value === "venue" ? "" : emptyDraft.zone}); setVenueId(""); setPin(""); setError(""); setNotice("");}}><option value="text">Simple text / MidiBard</option><option value="city">City / open-world spot</option><option value="venue">Venue</option></select></label>
+        <div className="location-midibard"><button type="button" onClick={() => void useGameLocation()}>Use current game location</button><p className="location-help">Your paired Companion detects your current FFXIV world and zone directly. Review before sharing; manual entry is also available.</p></div>
+        <label className="performance-label-editor">Performance label<select value={draft.performanceType ?? (draft.kind === "venue" ? "venue" : "popup")} onChange={event => {update("performanceType", event.target.value);if(event.target.value==="popup")void useGameLocation();}}><option value="popup">Pop-up performance</option><option value="venue">At a venue</option></select></label>
+        <div className="location-presets"><label>Location type<select value={draft.kind} onChange={event => {setDraft(event.target.value === "text" ? toDraft(textPlayingLocation("")) : {...emptyDraft, kind: event.target.value as Draft["kind"], performanceType: event.target.value === "venue" ? "venue" : "popup", name: event.target.value === "venue" ? "" : emptyDraft.name, zone: event.target.value === "venue" ? "" : emptyDraft.zone}); setVenueId(""); setPin(""); setError(""); setNotice("");}}><option value="text">Simple text</option><option value="city">City / open-world spot</option><option value="venue">Venue</option></select></label>
         {draft.kind === "city" ? <><label>City<select value={cityLocations.findIndex(city => city.name === draft.name)} onChange={event => chooseCity(Number(event.target.value))}>{!cityLocations.some(city => city.name === draft.name) && <option value={-1}>{draft.name || "Custom location"}</option>}{cityLocations.map((city, index) => <option key={city.name} value={index}>{city.name}</option>)}</select></label><button type="button" onClick={() => {const choices = cityLocations.map((_, index) => index).filter(index => cityLocations[index].name !== draft.name); chooseCity(choices[Math.floor(Math.random() * choices.length)]);}}><Shuffle size={13}/>Random city</button></> : draft.kind === "venue" && <label>Saved venue<select value={venueId} onChange={event => {const venue = settings.venues.find(venue => venue.id === event.target.value); setVenueId(event.target.value); setDraft(venue ? toDraft(venue.location) : {...emptyDraft, kind: "venue", performanceType: "venue", name: "", zone: ""}); setPin(""); setError(""); setNotice("");}}><option value="">New venue…</option>{settings.venues.map(venue => <option key={venue.id} value={venue.id}>{venue.location.name} · {venue.location.world}</option>)}</select></label>}</div>
         {draft.kind === "text" ? <label className="location-text-entry">Performance location<input required maxLength={120} value={draft.name} onChange={event => update("name", event.target.value)} placeholder="Your world · Limsa Lominsa Lower Decks (9.5, 11.0)"/></label> : <><div className="location-fields">
           <label>{draft.kind === "venue" ? "Venue name" : "Location name"}<input maxLength={100} required value={draft.name} onChange={event => update("name", event.target.value)}/></label>

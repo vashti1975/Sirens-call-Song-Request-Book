@@ -39,7 +39,9 @@ def prepare_release(repository):
     (output / 'pluginmaster.json').write_text(json.dumps(entries, indent=2)+'\n', encoding='utf-8')
     (output / 'SHA256SUMS.txt').write_text('\n'.join(checksums)+'\n', encoding='utf-8')
     feed = f'https://raw.githubusercontent.com/{repository}/main/pluginmaster.json'
-    notes = f'''Siren's call Song Request Book {version}: MidiBard 2 Alpha playback compatibility.
+    notes = f'''Siren's call Song Request Book {version}: Live FFXIV location for pop-up performances.
+
+The paired Companion now reports a private current FFXIV location regardless of playback or MidiBard API settings. The owner reviews it before publishing a performance. Existing playback and pairing behavior is retained.
 
 Supports MidiBard2 Alpha 1.15.0.176 (tag v1.15.0.176-alpha, source commit 2601730974804fb1e643a88d3b59fcdb8ee95e1d). Alpha now owns playback in PlaybackSession.Current, reached through the active root command's registered playback command group. Discovery never executes a playback command or scans inactive plugin assemblies. Earlier Alpha instance playback and standard MidiBard 2 remain supported. Existing pairing keys, matches and announcement preferences remain valid. The songbook also handles the Alpha API's solo/ensemble load result and explains when a band ready check is pending. Listener requests stay queued for the owner; connecting, importing lengths and polling do not start music.
 
