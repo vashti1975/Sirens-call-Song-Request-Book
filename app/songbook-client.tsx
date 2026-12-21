@@ -18,7 +18,7 @@ import OwnerPlayingLocation from "./owner-playing-location";
 import {formatDuration,parseDuration} from "../lib/durations";
 import type {ShowBudget} from "../lib/show-budget";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BellOff, Mic, RefreshCw, RotateCcw, Volume2, Globe, Inbox, ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
+import { Bell, Mic, RefreshCw, RotateCcw, Volume2, Globe, Inbox, ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
 import { compare, findSongs, setNames, type Song, type SortField } from "../lib/songs";
 
 import { holidays, musicSections, type MusicSection, type HolidaySettings } from "../lib/holiday-types";
@@ -254,11 +254,11 @@ export default function Home() {
 
           </div>
           <div className="queue-show-controls" role="group" aria-label="Request sound alerts">
-            <button type="button" className="edit-button" aria-pressed={requestAlert.enabled} onClick={requestAlert.toggle}>{requestAlert.enabled?<Bell size={17} aria-hidden="true"/>:<BellOff size={17} aria-hidden="true"/>}{requestAlert.enabled?"Sound: On":"Sound: Off"}</button>
-            <button type="button" className="edit-button" disabled={!requestAlert.enabled} onClick={requestAlert.test}><Volume2 size={16} aria-hidden="true"/> Test sound</button>
+            <span className="edit-button" role="status"><Bell size={17} aria-hidden="true"/>{requestAlert.enabled?"Sound: On":"Sound: Waiting for browser"}</span>
+            <button type="button" className="edit-button" onClick={requestAlert.test}><Volume2 size={16} aria-hidden="true"/> Test sound</button>
             <label>Alert volume <input type="range" aria-label="Request alert volume" min="0.1" max="1" step="0.05" value={requestAlert.volume} onChange={event=>requestAlert.changeVolume(Number(event.target.value))}/></label>
           </div>
-          <p role="status">{requestAlert.error || (requestAlert.enabled?"Listening for new requests, including while you’re in the game. Keep this owner tab open and unmuted.":"Enable sound once after opening this page to hear new requests while you’re in the game.")}</p>
+          <p role="status">{requestAlert.error || (requestAlert.enabled?"Listening for new requests, including while you’re in the game. Keep this owner tab open and unmuted.":"Sound is always enabled. Click anywhere on this page if your browser needs permission to play it.")}</p>
           <div className="queue-show-controls" role="group" aria-label="Show controls">
             <button type="button" className="edit-button" role="switch" aria-label="Limit show to one hour" aria-checked={showBudget?.enabled===true} disabled={!showBudget||queueBusy} onClick={toggleHourLimit}><Clock3 size={14}/>1-hour limit: {showBudget?.enabled?"On":"Off"}</button>
             <button type="button" className="edit-button" role="switch" aria-label="Include requester names in say announcements" aria-checked={includeRequesterNames===true} disabled={includeRequesterNames===null||nameSettingBusy||queueBusy} onClick={toggleRequesterNames}><Mic size={17} aria-hidden="true"/> Names in /s: {nameSettingBusy?"Saving…":includeRequesterNames===null?"Loading…":includeRequesterNames?"On":"Off"}</button>

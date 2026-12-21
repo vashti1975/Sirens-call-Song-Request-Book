@@ -1,21 +1,24 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useRequestAlert() {
   const context = useRef<AudioContext | null>(null);
-  const enabledRef = useRef(false);
+  const pending = useRef(false);
   const volumeRef = useRef(0.65);
   const seen = useRef<Set<string> | null>(null);
   const [enabled, setEnabled] = useState(false);
   const [volume, setVolume] = useState(0.65);
   const [error, setError] = useState("");
 
-  async function play() {
-    const audio = context.current;
-    if (!audio) return;
+  const syncAudio = useCallback((audio: AudioContext) => {
+    if (context.current !== audio) return;
+    const ready = audio.state === "running";
+    setEnabled(ready);
+    if (!ready) return;
+    setError("");
+    if (!pending.current) return;
+    pending.current = false;
     try {
-      await audio.resume();
-      if (audio.state !== "running") throw new Error("Audio is paused");
       const start = audio.currentTime + 0.02;
       [659.25, 830.61, 987.77].forEach((frequency, index) => {
         const tone = audio.createOscillator();
@@ -30,21 +33,33 @@ export function useRequestAlert() {
         tone.start(at); tone.stop(at + 0.52);
         tone.onended = () => { tone.disconnect(); gain.disconnect(); };
       });
-      setError("");
     } catch {
-      enabledRef.current = false; setEnabled(false);
-      setError("Click Enable sound again to allow request alerts.");
+      pending.current = true;
+      setError("Could not play the request sound. Click Test sound to retry.");
     }
-  }
+  }, []);
 
-  async function toggle() {
-    if (enabledRef.current) { enabledRef.current = false; setEnabled(false); return; }
+  const arm = useCallback(() => {
     try {
-      context.current ??= new AudioContext();
-      enabledRef.current = true; setEnabled(true);
-      await play();
-    } catch { setError("This browser could not enable sound. Please try again."); enabledRef.current = false; setEnabled(false); }
-  }
+      if (!context.current || context.current.state === "closed") {
+        const audio = new AudioContext();
+        context.current = audio;
+        audio.onstatechange = () => syncAudio(audio);
+      }
+      const audio = context.current;
+      syncAudio(audio);
+      if (audio.state !== "running") {
+        // Autoplay policies can leave resume pending until a real user gesture.
+        // Attempt again on the first ordinary click/key without needing a sound toggle.
+        void audio.resume().then(() => syncAudio(audio)).catch(() => {
+          if (context.current === audio) setEnabled(false);
+        });
+      }
+    } catch {
+      setEnabled(false);
+      setError("Sound could not start. Click Test sound to retry.");
+    }
+  }, [syncAudio]);
 
   function observe(ids: string[]) {
     const previous = seen.current;
@@ -52,10 +67,33 @@ export function useRequestAlert() {
     // Baseline the first successful load; retain IDs so queue edits never replay alerts.
     if (!previous) seen.current = new Set(ids);
     else ids.forEach(id => previous.add(id));
-    if (incoming && enabledRef.current) void play();
+    if (incoming) {
+      pending.current = true;
+      arm();
+    }
   }
 
+  function test() { pending.current = true; arm(); }
   function changeVolume(value: number) { volumeRef.current = value; setVolume(value); }
-  useEffect(() => () => { enabledRef.current = false; void context.current?.close(); context.current = null; }, []);
-  return { enabled, volume, error, toggle, test: play, observe, changeVolume };
+
+  useEffect(() => {
+    // Always armed, including after reload; browsers may still require one gesture.
+    arm();
+    const unlock = () => { if (context.current?.state !== "running" || pending.current) arm(); };
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("pointerup", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+    window.addEventListener("focus", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("pointerup", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+      window.removeEventListener("focus", unlock);
+      const audio = context.current;
+      context.current = null;
+      if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); }
+    };
+  }, [arm]);
+
+  return { enabled, volume, error, test, observe, changeVolume };
 }
