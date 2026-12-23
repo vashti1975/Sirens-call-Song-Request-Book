@@ -48,3 +48,7 @@ The hosted transfer page now explains missing original profiles and offers accou
 Transfer approval is now available on the original listener request page for Tramatic mobile users who cannot open the standalone transfer route. The original account and same-origin POST are required; the signed proof is sent directly to the Tramatic service. Hosted build, type checks and listener tests passed. The generic starter and companion are unaffected.
 
 The hosted original-profile approval now hands a signed proof to Tramatic through a browser form. Verified links no longer require a historical inventory snapshot; original-account authentication and an active Discord reference remain required. Hosted build and type checks passed. The generic starter and companion are unaffected.
+
+## Hosted Passport navigation — December 23, 2026
+
+The personal Tramatic listener profile now displays a mobile-friendly Concert Passport information box with a direct link to the existing Vercel Passport. It uses top-level navigation from the embedded listener page. No account, sticker, request, pairing or companion protocol changes were made. Hosted TypeScript, listener profile, sticker book, mobile transfer, Discord auth and web build checks passed; the hosted publication succeeded. The personal destination is intentionally excluded from the generic starter; a configurable Passport shortcut belongs in the Community Edition. No companion release is required.
