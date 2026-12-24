@@ -1,5 +1,5 @@
 "use client";
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {Check,ChevronDown,Gift} from "lucide-react";
 import Modal from "./modal";
 import {useAppearance} from "./appearance-provider";
@@ -12,9 +12,21 @@ export default function SpecialRewards({data,busy,onAction,onPlaceSticker}:Props
  const {appearance}=useAppearance();
  const stickerArtwork=(reward:SpecialReward)=>reward.artwork==="/default-chibi.png"?appearance.chibi:reward.artwork;
  const [category,setCategory]=useState(()=>Date.now()>=christmasCollection.availableFrom&&Date.now()<christmasCollection.availableUntil?"Christmas":"All"),[selected,setSelected]=useState<SpecialReward|null>(null),[confirm,setConfirm]=useState(false),[working,setWorking]=useState(false),[message,setMessage]=useState("");
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const refreshClock=()=>{
+   clearTimeout(timer);
+   const time=Date.now();setNow(time);
+   const future=[christmasCollection.availableFrom,christmasCollection.availableUntil].filter(value=>value>time);
+   if(future.length)timer=setTimeout(refreshClock,Math.min(2_147_000_000,Math.min(...future)-time+20));
+  };
+  refreshClock();window.addEventListener('focus',refreshClock);
+  return()=>{clearTimeout(timer);window.removeEventListener('focus',refreshClock);};
+ },[]);
  const sending=useRef(false);
  const owned=new Set(data?.ownedSpecialRewards||[]),balance=data?.enabled?data.noteCount:0;
- const available=new Set(data?.availableSpecialRewards??specialRewards.filter(reward=>rewardAvailable(reward)).map(reward=>reward.id));
+ const available=new Set(data?.availableSpecialRewards??specialRewards.filter(reward=>rewardAvailable(reward,now)).map(reward=>reward.id));
  const listed=specialRewards.filter(reward=>owned.has(reward.id)||available.has(reward.id));
  const christmasOpen=specialRewards.some(reward=>reward.collection==="christmas-2026"&&available.has(reward.id));
  const selectedAvailable=!!selected&&available.has(selected.id);

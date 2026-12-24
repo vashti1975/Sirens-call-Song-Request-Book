@@ -29,6 +29,17 @@ for(const entry of songs){
  assert.equal(matched?.artist,entry.artist,filename);
 }
 assert.equal(matchSong("Completely unknown tune.mid",songs),undefined);
+const mixedSets=[
+ {...song,id:'regular-test',title:'Example Carol',artist:'Example Artist',set:'Disney'},
+ {...song,id:'christmas-test',title:'Example Carol',artist:'Example Artist',set:'Christmas'},
+ {...song,id:'halloween-test',title:'Example Ghost',artist:'Example Artist',set:'Halloween'},
+];
+assert.equal(matchSong('(Christmas) Example Carol - Example Artist Octet Tramatiz.mid',mixedSets)?.id,'christmas-test');
+assert.equal(matchSong('(Disney) Example Carol - Example Artist Octet Tramatiz.mid',mixedSets)?.id,'regular-test');
+assert.equal(matchSong('(Halloween) Example Ghost - Example Artist Octet Tramatiz.mid',mixedSets)?.id,'halloween-test');
+assert.equal(matchSong('(Christmas) Example Carol - Example Artist Octet Tramatiz.mid',mixedSets,'regular-test')?.id,'regular-test','saved owner choice wins');
+assert.equal(matchSong('(Christmas) Unknown Song.mid',mixedSets),undefined);
+
 const versions=[{...song,id:'a',title:'same',artist:'one'},{...song,id:'b',title:'same',artist:'two'}];
 assert.equal(matchSong('(Game)♪♪ same ♪♪ Octet Tramatiz.mid',versions),undefined);
 assert.equal(matchSong('(Game)♪♪ same -two ♪♪ Octet Tramatiz.mid',versions)?.id,'b');

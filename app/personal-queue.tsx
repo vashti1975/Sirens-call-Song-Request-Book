@@ -1,11 +1,11 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {startPolling,fetchWithTimeout} from '../lib/adaptive-poll';
 import {createRequestRefresh} from '../lib/request-refresh';
 import {queueWaitLabel,type PersonalQueueEntry} from '../lib/personal-queue';
 export default function PersonalQueue({refreshKey=''}:{refreshKey?:string}){
  const [entries,setEntries]=useState<PersonalQueueEntry[]>([]),[stale,setStale]=useState(false);
- const refresh=useRef(createRequestRefresh()).current;
+ const [refresh]=useState(createRequestRefresh);
  useEffect(()=>{
   const load=async()=>{let ok=true;await refresh.run(async signal=>{const response=await fetchWithTimeout('/api/listener/queue',{cache:'no-store',signal});if(!response.ok)throw Error('Could not update personal queue.');return response.json() as Promise<{entries:PersonalQueueEntry[]}>;},value=>{setEntries(value.entries);setStale(false);},()=>{ok=false;setStale(true);});return ok;};
   const stop=startPolling(load);return()=>{stop();refresh.invalidate();};

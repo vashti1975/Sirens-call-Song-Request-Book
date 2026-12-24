@@ -1,5 +1,7 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
+import {startPolling,fetchWithTimeout} from '../lib/adaptive-poll';
+import {createRequestRefresh} from '../lib/request-refresh';
 import {Radio,RadioTower,WifiOff,AlertCircle,Music2,RefreshCw,Settings2} from 'lucide-react';
 import './sync-controls.css';
 import MidiBardApi from './midibard-api';
@@ -16,9 +18,22 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
  const [choices,setChoices]=useState<Record<string,string>>({});
  const [state,setState]=useState<State|null>(null),[token,setToken]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false);
  useEffect(()=>{onAttentionChange?.(state?.unmatched.length||0);},[state?.unmatched.length,onAttentionChange]);
- async function refresh(){try{const r=await fetch('/api/midibard/manage',{cache:'no-store'});if(!r.ok)throw Error('Could not load MidiBard connection.');setState(await r.json());}catch(e){setError(String(e));}}
- useEffect(()=>{refresh();const timer=setInterval(refresh,5000);return()=>clearInterval(timer);},[]);
- async function action(body:object){setBusy(true);setError('');try{const r=await fetch('/api/midibard/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json() as {error?:string;token?:string};if(!r.ok)throw Error(data.error||'Connection update failed');if(data.token){setToken(data.token);setCopied(false);}if('action' in body&&body.action==='disconnect')setToken('');await refresh();onChange();}catch(e){setError(String(e));}finally{setBusy(false);}}
+ const [refreshController]=useState(createRequestRefresh);
+ const acting=useRef(false);
+ const [pollError,setPollError]=useState('');
+ const [lastChecked,setLastChecked]=useState(0);
+ async function refresh(force=false){
+  if(acting.current&&!force)return true;
+  let ok=true;
+  await refreshController.run(async signal=>{
+   const r=await fetchWithTimeout('/api/midibard/manage',{cache:'no-store',signal});
+   if(!r.ok)throw Error('Could not load MidiBard connection.');
+   return r.json() as Promise<State>;
+  },value=>{setState(value);setLastChecked(Date.now());setPollError('');},cause=>{ok=false;setPollError(String(cause));});
+  return ok;
+ }
+ useEffect(()=>{const stop=startPolling(()=>refresh());return()=>{stop();refreshController.invalidate();};},[refreshController]);
+ async function action(body:object){if(acting.current)return;acting.current=true;refreshController.invalidate();setBusy(true);setError('');try{const r=await fetch('/api/midibard/manage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json() as {error?:string;token?:string};if(!r.ok)throw Error(data.error||'Connection update failed');if(data.token){setToken(data.token);setCopied(false);}if('action' in body&&body.action==='disconnect')setToken('');await refresh(true);onChange();}catch(e){setError(String(e));}finally{acting.current=false;setBusy(false);}}
  const connectionRefresh=state?.connection?.refresh;
  const refreshPending=!!connectionRefresh&&connectionRefresh.confirmedAt===null;
  const refreshButton=state?.connection?.paired?<button type="button" className="edit-button" disabled={busy} onClick={()=>void action({action:'refresh'})} ><RefreshCw size={16} aria-hidden="true"/>{busy?'Reconnecting…':'Reconnect normal'}</button>:<button type="button" className="edit-button" disabled={!state||busy} onClick={()=>setExpanded(true)}>Pair normal MidiBard</button>;
@@ -44,7 +59,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
  <div id={quick?'owner-connection-controls':undefined} hidden={quick&&!hubOpen}>
  {quick&&<div className="connection-hub-header"><div className="connection-mode-label">Normal MidiBard 2 · no API</div><div className="connection-hub-actions">{refreshButton}<button type="button" className="edit-button" aria-expanded={expanded} aria-controls="owner-companion-settings" onClick={()=>setExpanded(value=>!value)} ><Settings2 size={16} aria-hidden="true"/>{expanded?'Close normal settings':'Normal connection settings'}</button></div></div>}
  {quick&&<CopyStatusCommand/>}
- {quick&&error&&<p className="connection-hub-message" role="alert">{error}</p>}
+ {quick&&(error||pollError)&&<p className="connection-hub-message" role="alert">{error||pollError}</p>}
  {quick&&refreshPending&&<p className="connection-hub-message" role="status">Waiting for the companion. Keep MidiBard and the companion enabled; your key stays saved.</p>}
 
  <MatchPanel id={quick?'owner-companion-settings':undefined} className="midibard-sync companion-matches" hidden={quick?!expanded:!!ownerView&&ownerView!=='setup'}>
@@ -56,7 +71,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
        <div className="queue-actions">
      {state?.connection?.paired?(!quick&&<button className="primary-button" disabled={busy} onClick={()=>action({action:'refresh'})}>Refresh connection</button>):<button className="primary-button" disabled={busy||!state} onClick={()=>action({action:'pair'})}>Generate connection key</button>}
     </div>
-    {connectionRefresh&&<p role="status" aria-live="polite">{refreshPending?Date.now()-connectionRefresh.requestedAt>20000?'Waiting for the companion. Keep MidiBard 2 and the companion enabled, then start a new song. Your key stays the same.':'Refresh requested. Waiting for the companion’s next playback update… Your key stays the same.':`Connection refreshed at ${new Date(connectionRefresh.confirmedAt!).toLocaleTimeString()}. Your existing key is still in use.`}</p>}
+    {connectionRefresh&&<p role="status" aria-live="polite">{refreshPending?lastChecked-connectionRefresh.requestedAt>20000?'Waiting for the companion. Keep MidiBard 2 and the companion enabled, then start a new song. Your key stays the same.':'Refresh requested. Waiting for the companion’s next playback update… Your key stays the same.':`Connection refreshed at ${new Date(connectionRefresh.confirmedAt!).toLocaleTimeString()}. Your existing key is still in use.`}</p>}
     {!!state?.connection?.paired&&<details className="sync-section">
      <summary>Connection key options</summary>
      <p>Replace the key only if it was lost, revoked, or shared. Copying a replacement into the game is required. Routine refreshes use the key already saved on your PC.</p>
@@ -100,7 +115,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
     <p>For connection trouble, use <strong>Reconnect normal</strong> to return playback updates to your paired companion, including when API mode is interrupted. Your existing key, saved matches, ignored songs, and requests stay saved. This works with your current companion; no download is needed.</p>
     <p><small>Last contact shows the last successful contact, not a live connection check. Use <code>/tramaticsync status</code> in game to check the companion.</small></p>
    </details>
-   {error&&<p role="alert">{error}</p>}
+   {(error||pollError)&&<p role="alert">{error||pollError}</p>}
    <p><small>Start new show / reset clears the show’s played labels. The connection, filename matches, and ignored songs stay saved.</small></p>
   </div>
  </MatchPanel>

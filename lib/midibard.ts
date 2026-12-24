@@ -37,14 +37,28 @@ export async function authorized(request:Request){
 export function cleanMidiName(file:string){
  const filename=file.includes('\\')||file.startsWith('/')||/^[a-z]:\//i.test(file)?file.replace(/^.*[\\/]/,''):file;
  return filename.replace(/\.(mid|midi|mmsong|mml)$/i,'')
-  .replace(/^\s*\((?:anime|disney|final\s*fantasy|ff|game|games|movies?|rock(?:\/metal)?|metal|pop(?:\/soft\s*rock)?|soft\s*rock|country|c|r|p|d|g)\)\s*/i,'')
+  .replace(/^\s*\((?:anime|disney|final\s*fantasy|ff|game|games|movies?|rock(?:\/metal)?|metal|pop(?:\/soft\s*rock)?|soft\s*rock|country|halloween|christmas|c|r|p|d|g)\)\s*/i,'')
   .replace(/(?:[\s\-–—♪♫♬]*)(?:(?:solo|duet|trio|quartet|quintet|sextet|septet|octet)\s+)?tramati[cz]\s*$/i,'')
   .replace(/[♪♫♬]/gu,' ').replace(/^[\s\-–—]+|[\s\-–—]+$/g,'').trim();
 }
 const identity=(value:string)=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+// Explicit collection decorations disambiguate seasonal copies of songs from
+// normal sets. Fall back to the complete catalog for older shorthand filenames.
+const setAliases:Record<string,string>={anime:'anime',disney:'disney',d:'disney',ff:'finalfantasy',finalfantasy:'finalfantasy',game:'game',games:'game',g:'game',movie:'movies',movies:'movies',rock:'rockmetal',metal:'rockmetal',rockmetal:'rockmetal',r:'rockmetal',pop:'popsoftrock',softrock:'popsoftrock',popsoftrock:'popsoftrock',p:'popsoftrock',country:'country',c:'country',halloween:'halloween',christmas:'christmas'};
 export function matchSong(file:string,songs:Song[],alias?:string|null){
  if(alias){const saved=songs.find(s=>s.id===alias);if(saved)return saved;}
- const key=identity(cleanMidiName(file));
+ const clean=cleanMidiName(file);
+ const filename=file.includes('\\')||file.startsWith('/')||/^[a-z]:\//i.test(file)?file.replace(/^.*[\\/]/,''):file;
+ const prefix=filename.match(/^\s*\(([^)]+)\)/)?.[1];
+ const hint=prefix?setAliases[identity(prefix)]:undefined;
+ if(hint){
+  const scoped=matchCleanSong(clean,songs.filter(song=>identity(song.set)===hint));
+  if(scoped)return scoped;
+ }
+ return matchCleanSong(clean,songs);
+}
+function matchCleanSong(clean:string,songs:Song[]){
+ const key=identity(clean);
  if(!key)return undefined;
  // Prefer the title AND artist/source, so different versions remain distinct.
  const credited=songs.filter(s=>[s.title+' '+s.artist,s.artist+' '+s.title,s.title+' from '+s.artist].some(n=>identity(n)===key));
@@ -53,7 +67,6 @@ export function matchSong(file:string,songs:Song[],alias?:string|null){
  if(candidates.length)return groups.size===1?candidates[0]:undefined;
  // MIDI source credits are often shorthand, arranger labels, or cover artists.
  // An entire title separated from those credits can still identify a song.
- const clean=cleanMidiName(file);
  const parts=clean.split(/\s+[-–—]\s*|[-–—]\s+/).map(identity).filter(Boolean);
  const words=(value:string)=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’'`]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  const text=words(clean);

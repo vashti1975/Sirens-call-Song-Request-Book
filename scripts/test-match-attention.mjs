@@ -6,7 +6,9 @@ import {join} from 'node:path';
 const dir=mkdtempSync(join(tmpdir(),'match-attention-'));
 let slots=[],cursor=0,effects=[],tree,poll;
 globalThis.MATCH_HOOKS={
- useState(initial){const i=cursor++;if(!(i in slots))slots[i]=initial;return [slots[i],next=>slots[i]=typeof next==='function'?next(slots[i]):next]},
+ useState(initial){const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return [slots[i],next=>slots[i]=typeof next==='function'?next(slots[i]):next]},
+ useRef(initial){const i=cursor++;if(!(i in slots))slots[i]={current:initial};return slots[i]},
+ startPolling(load){poll=load;void load();return ()=>{}},
  useEffect(effect,deps){const i=cursor++;const old=slots[i];if(!old||deps.some((v,j)=>v!==old[j])){slots[i]=deps;effects.push(effect)}}
 };
 let pending=[];const posts=[];const saved={fetch:globalThis.fetch,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval};
@@ -17,8 +19,8 @@ globalThis.fetch=async(_url,options)=>{
 };
 try{
  await build({entryPoints:['app/midibard-sync.tsx'],bundle:true,platform:'node',format:'esm',jsx:'automatic',outfile:join(dir,'panel.mjs'),plugins:[{name:'mocks',setup(b){
- b.onResolve({filter:/^(react|react\/jsx-runtime|lucide-react|\.\/midibard-api|\.\/copy-status-command)$/},a=>({path:a.path,namespace:'mock'}));
- b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='react'?'export const {useState,useEffect}=globalThis.MATCH_HOOKS':a.path==='react/jsx-runtime'?'export const jsx=(type,props)=>({type,props}),jsxs=jsx,Fragment=Symbol.for("fragment")':a.path==='lucide-react'?'export const Radio="Radio",RadioTower="RadioTower",WifiOff="WifiOff",AlertCircle="AlertCircle",Music2="Music2",RefreshCw="RefreshCw",Settings2="Settings2"':'export default function Stub(){return null}'}));
+ b.onResolve({filter:/^(react|react\/jsx-runtime|lucide-react|\.\.\/lib\/adaptive-poll|\.\/midibard-api|\.\/copy-status-command)$/},a=>({path:a.path,namespace:'mock'}));
+ b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='react'?'export const {useState,useRef,useEffect}=globalThis.MATCH_HOOKS':a.path==='../lib/adaptive-poll'?'export const startPolling=globalThis.MATCH_HOOKS.startPolling; export const fetchWithTimeout=(...args)=>fetch(...args)':a.path==='react/jsx-runtime'?'export const jsx=(type,props)=>({type,props}),jsxs=jsx,Fragment=Symbol.for("fragment")':a.path==='lucide-react'?'export const Radio="Radio",RadioTower="RadioTower",WifiOff="WifiOff",AlertCircle="AlertCircle",Music2="Music2",RefreshCw="RefreshCw",Settings2="Settings2"':'export default function Stub(){return null}'}));
  }}]});
  const {default:Panel}=await import(join(dir,'panel.mjs'));
  const props={songs:[{id:'a',title:'Song',artist:'Artist',set:'Rock'}],onChange:()=>{},connectionStatus:{state:'working',source:'companion',label:'Companion connected'}};
