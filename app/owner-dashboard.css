@@ -183,3 +183,57 @@
 @media(pointer:coarse){.owner-dashboard .owner-live-side button,.owner-dashboard .owner-page-controls button,.owner-dashboard .topbar-actions .edit-button{min-height:44px}.owner-statistics li button{padding:6px 0}}
 
 .owner-next-label{font-size:12px;color:#b9efdf;margin:6px 0;font-weight:650}.owner-library-shortcuts{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.owner-library-shortcuts .owner-page-controls{flex:1;min-width:240px}.owner-dashboard .owner-library-shortcuts>.edit-button{min-height:34px;font-size:13px}
+
+/* A performance workspace is designed for a window beside the game, not a maximized page. */
+.owner-dashboard main{max-width:1440px;padding:0 12px 24px}
+.owner-dashboard #owner-workspace{padding-top:8px}
+.owner-dashboard .owner-topbar{min-height:0;padding:6px 12px;gap:8px}
+.owner-dashboard .owner-brand img{width:42px;height:34px}
+.owner-dashboard .owner-brand{gap:7px}
+.owner-dashboard .owner-brand strong{font-size:17px}
+.owner-dashboard .owner-brand span{font-size:12px}
+.owner-dashboard .topbar-actions{gap:5px}
+.owner-dashboard .topbar-actions :is(.edit-button,.request-link){min-height:30px;padding:5px 7px;font-size:13px}
+.owner-dashboard .owner-now-strip{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;margin:0 0 7px;padding:7px 10px}
+.owner-dashboard .owner-now-strip h2{margin:0;flex:none}
+.owner-dashboard .owner-now-strip .owner-playing-title{font-size:15px;min-width:0}
+.owner-dashboard .owner-now-strip .owner-secondary{margin:0}
+.owner-dashboard .private-band-panel{margin:0 0 7px}
+.owner-live-grid{gap:7px}
+.owner-live-grid.no-requests{grid-template-columns:minmax(0,1fr)}
+.owner-live-grid.no-requests .owner-live-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.owner-dashboard .owner-live-grid #request-queue.empty-requests{padding:6px 10px;min-height:0}
+.owner-dashboard .empty-requests .queue-heading{margin:0!important;min-height:0}
+.owner-dashboard .empty-requests .queue-heading>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:2px 9px}
+.owner-dashboard .empty-requests .queue-heading h2{font-size:15px}
+.owner-dashboard .empty-requests .queue-heading h2 svg{width:16px;height:16px}
+.owner-dashboard .empty-requests .queue-heading .edit-button{min-height:28px;padding:3px 7px;font-size:12px}
+.owner-dashboard .owner-live-grid #request-queue.has-requests{padding:8px 10px}
+.owner-dashboard .owner-live-grid .queue-heading{margin-bottom:4px}
+.owner-dashboard .owner-live-grid .queue-heading h2{font-size:18px}
+.owner-dashboard .owner-live-grid .queue-list li{padding:6px 4px}
+.owner-live-side{gap:7px}
+.owner-dashboard .owner-live-side .owner-compact-card{padding:7px 10px}
+.owner-dashboard .owner-show-card .owner-request-controls{margin:0}
+.owner-dashboard .owner-show-card .request-gate{min-height:32px;padding:3px 6px}
+.owner-dashboard .owner-show-card .request-gate-button{min-height:28px}
+.owner-show-options>summary,.owner-stat-summary{cursor:pointer;padding:5px 0;font-size:14px;font-weight:650}
+.owner-show-options[open]>summary{margin-bottom:7px;border-bottom:1px solid #454360}
+.owner-stat-summary span{font-size:12px;font-weight:400;color:var(--muted);margin-left:8px}
+.owner-live-side .owner-statistics summary{padding:0;line-height:1.6}
+.owner-dashboard .owner-live-side .owner-connection-hub{padding:6px 9px}
+.owner-dashboard .owner-tools{margin-top:7px}
+@media(max-width:900px){.owner-live-grid.has-requests{grid-template-columns:minmax(0,1fr)}.owner-live-grid.has-requests .owner-live-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:540px){.owner-live-grid.has-requests .owner-live-side,.owner-live-grid.no-requests .owner-live-side{grid-template-columns:minmax(0,1fr)}.owner-dashboard .owner-topbar .topbar-actions{flex-basis:auto}.owner-dashboard .owner-topbar{flex-wrap:wrap}.owner-dashboard main{padding-inline:7px}.owner-dashboard .owner-now-strip{padding:6px 8px}}
+@media(pointer:coarse){.owner-dashboard .topbar-actions :is(.edit-button,.request-link),.owner-dashboard .owner-show-card .request-gate-button,.owner-dashboard .empty-requests .queue-heading .edit-button{min-height:44px}}
+.owner-dashboard.has-current main{padding-bottom:125px}
+@media(max-width:700px){.owner-dashboard.has-current main{padding-bottom:180px}}
+.owner-dashboard .owner-tools>summary{min-height:0;padding:8px 10px;font-size:14px}
+.owner-dashboard .owner-tools>summary>span{font-size:12px}
+.owner-dashboard .owner-live-grid .queue-heading{flex-wrap:wrap}
+.owner-dashboard .owner-live-grid .queue-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px;justify-content:flex-end}
+.owner-dashboard .owner-live-grid .queue-actions .owner-request-controls{margin:0;display:block;flex:none}
+.owner-dashboard .owner-live-grid .queue-actions .request-gate{gap:5px;min-height:28px;padding:2px 5px;white-space:nowrap}
+.owner-dashboard .owner-live-grid .queue-actions .request-gate strong{font-size:12px}
+.owner-dashboard .owner-live-grid .queue-actions .request-gate-button{min-height:26px;padding:3px 6px;font-size:12px}
+@media(pointer:coarse){.owner-dashboard .owner-live-grid .queue-actions .request-gate-button{min-height:44px}}
