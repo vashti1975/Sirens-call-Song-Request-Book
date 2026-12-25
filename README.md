@@ -6,10 +6,11 @@ A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. You
 
 ## Start here
 
-1. Make a free [GitHub account](https://github.com/signup) and a free [Cloudflare account](https://dash.cloudflare.com/sign-up).
-2. Follow the [step-by-step website setup](SETUP.md). Cloudflare hosts your own songbook and database; no server purchase or custom domain required within free-plan limits.
-3. Follow the same guide to install the **SongbookSync** companion in Dalamud, pair your own website and test one song.
-4. Share your own website’s `/requests` link with listeners.
+1. [Install the SongbookSync companion in Dalamud](SETUP.md#1-install-the-dalamud-companion). No GitHub account or website hosting account is needed to install the plugin.
+2. Open your Songbook website and [connect MidiBard 2](SETUP.md#2-connect-your-songbook). If you don't have a website yet, see the [separate website hosting guide](SETUP.md#optional-host-your-own-website-cloudflare).
+3. Test one song, then share your website’s `/requests` link with listeners.
+
+### Optional: host your own Songbook website
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fvashti1975%2FSirens-call-Song-Request-Book)
 
@@ -23,7 +24,7 @@ A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. You
 - Listener requests without an account; optional listener profiles, stickers and music-note rewards **off by default**.
 - Each website has its own empty catalog, D1 database, pairing key and owner sign-in.
 
-### Already have your website?
+### Dalamud repository URL
 
 Add this repository to Dalamud:
 
@@ -31,7 +32,7 @@ Add this repository to Dalamud:
 https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
 ```
 
-Choose **Siren's call Song Request Book** (SongbookSync). This community feed has only the generic plugin; there is no need to install Tramatic Sync. See [plugin setup](SETUP.md#3-install-the-dalamud-companion).
+Choose **Siren's call Song Request Book** (SongbookSync). This community feed has only the generic plugin; there is no need to install Tramatic Sync. See [plugin setup](SETUP.md#1-install-the-dalamud-companion).
 
 ### Help and technical details
 
