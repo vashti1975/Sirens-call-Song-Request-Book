@@ -344,3 +344,7 @@ html:has(.owner-dashboard){scrollbar-gutter:stable}
  .owner-dashboard .owner-now-track .owner-playing-title{font-size:16px}
 }
 @media(pointer:coarse){.owner-dashboard .owner-now-strip .connection-hub-toggle{width:44px;height:44px}}
+
+/* Topbar panel toggles keep their open state visible without enlarging the controls. */
+.owner-dashboard .topbar-actions .edit-button[aria-expanded="true"]{background:#294a51;border-color:#6fb6b5;color:#e5fffb}
+.owner-dashboard .topbar-actions .edit-button b{font-size:12px;padding:0 5px;border-radius:6px;background:#171c2c;color:#d8eaff}

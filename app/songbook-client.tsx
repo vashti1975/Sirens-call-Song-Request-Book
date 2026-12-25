@@ -39,6 +39,21 @@ export default function Home() {
   const toolsRef=useRef<HTMLElement>(null);
   function openTools(view:"songs"|"setup"|"comments"){setOwnerView(view);}
   function closeTools(){setOwnerView("live");setBrowseAll(false);}
+  const [queueVisible,setQueueVisible]=useState(true);
+  function toggleTools(view:"songs"|"setup"|"comments"){
+    if(ownerView===view){closeTools();return;}
+    openTools(view);
+    requestAnimationFrame(()=>{
+      if(view==="songs")searchRef.current?.focus();
+      else toolsRef.current?.scrollIntoView({block:"nearest"});
+    });
+  }
+  function toggleRequestPanel(){
+    if(ownerView!=="live"){closeTools();setQueueVisible(true);}
+    else if(queueVisible){setQueueVisible(false);return;}
+    else setQueueVisible(true);
+    requestAnimationFrame(()=>document.getElementById("request-queue")?.scrollIntoView({block:"nearest"}));
+  }
   const [feedbackCount,setFeedbackCount]=useState(0);
   const [connectionStatus,setConnectionStatus]=useState<ConnectionStatus|null>(null),[connectionStale,setConnectionStale]=useState(false);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -258,7 +273,7 @@ export default function Home() {
   return <div className={`songbook owner-dashboard ${current ? "has-current" : ""}`}>
     <button className="skip-link" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>Skip to songs</button>
     <div className="main-shell">
-      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><button className="edit-button" type="button" onClick={()=>{closeTools();document.getElementById("request-queue")?.scrollIntoView({block:"start"});}}><Inbox size={16}/> Requests</button><button className="edit-button" type="button" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}><ListMusic size={16}/> Songs</button><button className="edit-button" type="button" onClick={()=>{openTools("setup");requestAnimationFrame(()=>toolsRef.current?.scrollIntoView({block:"start"}));}}><Settings2 size={16}/> Maintenance</button><button className="edit-button" type="button" onClick={()=>{openTools("comments");requestAnimationFrame(()=>toolsRef.current?.scrollIntoView({block:"nearest"}));}}><MessageSquare size={16}/> Comments{feedbackCount>0&&<b>{feedbackCount}</b>}</button><a className="request-link" href="/requests" target="_blank" rel="noreferrer"><Globe size={17} aria-hidden="true"/> Listener page</a></div></header>
+      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><button className="edit-button" type="button" aria-expanded={queueVisible} aria-controls="request-queue" onClick={toggleRequestPanel}><Inbox size={16}/> Requests{queue.length>0&&<b aria-label={`${queue.length} waiting`}>{queue.length}</b>}</button><button className="edit-button" type="button" aria-expanded={ownerView==="songs"} aria-controls="owner-panel-songs" onClick={()=>toggleTools("songs")}><ListMusic size={16}/> Songs</button><button className="edit-button" type="button" aria-expanded={ownerView==="setup"} aria-controls="owner-panel-setup" onClick={()=>toggleTools("setup")}><Settings2 size={16}/> Maintenance</button><button className="edit-button" type="button" aria-expanded={ownerView==="comments"} aria-controls="owner-panel-comments" onClick={()=>toggleTools("comments")}><MessageSquare size={16}/> Comments{feedbackCount>0&&<b>{feedbackCount}</b>}</button><a className="request-link" href="/requests" target="_blank" rel="noreferrer"><Globe size={17} aria-hidden="true"/> Listener page</a></div></header>
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
         {queueError&&<p className="feedback" role="alert">{queueError} <button onClick={refreshCatalog}>Try again</button></p>}
@@ -283,7 +298,7 @@ export default function Home() {
 </details><OwnerPlayingLocation/></details></section>
           <section className="owner-compact-card owner-statistics"><details><summary className="owner-stat-summary"><strong>Request statistics</strong><span>{queueLoaded?totalRequests:"—"} lifetime · {songs.length} songs</span></summary><h3 className="owner-next-label">Most requested</h3>{popular.length?<ol>{popular.map(({song,count})=><li key={song.id}><button type="button" onClick={()=>{setQuery(song.title);setSet("All");setArtist("All");setFavoritesOnly(false);setShowFilter("all");setLibraryPage(1);openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>{song.title}<small>{song.artist}</small></button><strong>{count}</strong></li>)}</ol>:<p className="owner-secondary">{queueLoaded?"No requests recorded yet.":"Loading totals…"}</p>}<button className="edit-button" type="button" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>Browse songs</button></details></section>
         </aside>
-        <section id="request-queue" className={`request-queue ${queue.length?"has-requests":"empty-requests"}`} aria-labelledby="queue-title">
+        <section id="request-queue" hidden={!queueVisible} className={`request-queue ${queue.length?"has-requests":"empty-requests"}`} aria-labelledby="queue-title">
           <div className="queue-heading"><div><h2 id="queue-title"><Inbox size={23} aria-hidden="true"/> Requests <span>{queue.length}</span></h2><p>{queue.length?(queueUpdated?`Updated ${queueUpdated}`:"Oldest first"):queueLoaded?"No requests waiting":"Loading requests…"}</p></div><div className="queue-actions"><div className="owner-request-controls" role="group" aria-label="Request settings">
           <div className={`request-gate ${requestsOpen===false?"is-closed":"is-open"}`} title="Open or close incoming song requests. Waiting requests stay in your list.">
             <div role="status" aria-live="polite"><strong>{requestsOpen===false?<LockKeyhole size={15} aria-hidden="true"/>:<UnlockKeyhole size={15} aria-hidden="true"/>}{requestsOpen===null?"Requests…":requestsOpen?"Requests open":"Requests closed"}</strong></div>
