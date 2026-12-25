@@ -6,7 +6,9 @@ A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. You
 
 ## Start here
 
-1. Create your website: [sign up for a free Cloudflare account](https://dash.cloudflare.com/sign-up), then [download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip). Extract the ZIP and double-click **Install.cmd** on Windows.
+1. Create your website: [sign up for a free Cloudflare account](https://dash.cloudflare.com/sign-up), then [download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip). Extract the ZIP, then open the installer for your computer:
+   - **Windows:** Double-click `Install.cmd`.
+   - **Mac (Intel or Apple silicon):** Double-click `Install.command`.
 2. [Install SongbookSync in Dalamud](SETUP.md#2-install-the-dalamud-companion).
 3. [Connect MidiBard 2](SETUP.md#3-connect-your-songbook), test one song, and share your website’s `/requests` link with listeners.
 
