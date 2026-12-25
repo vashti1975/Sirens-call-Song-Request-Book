@@ -34,7 +34,16 @@ try{
  const hub=()=>nodes(tree).find(node=>node.props?.id==='owner-connection-controls');
  const toggle=()=>nodes(tree).find(node=>node.props?.className==='connection-hub-toggle');
  assert(hub().props.hidden,'connection controls closed by default');
- assert(text(toggle()).includes('Companion connected'),'status visible when closed');
+ assert(text(toggle()).includes('Companion connected'),'status accessible when closed');
+ assert.equal(toggle().props['aria-label'],'Companion connected — connection settings');
+ const indicator=()=>nodes(toggle()).find(node=>typeof node.props?.className==='string'&&node.props.className.startsWith('connection-indicator '));
+ assert.equal(indicator().props.className,'connection-indicator ready');
+ props.connectionStatus={state:'disconnected',source:'companion',label:'Disconnected'};render();
+ assert.equal(indicator().props.className,'connection-indicator offline');
+ props.connectionStatus={state:'working',source:'companion',label:'Companion connected'};props.connectionStale=true;render();
+ assert.equal(indicator().props.className,'connection-indicator waiting','stale status must not look green');
+ props.connectionStale=false;render();
+
  toggle().props.onClick();render();assert(!hub().props.hidden,'one click opens all connection controls');
  toggle().props.onClick();render();assert(hub().props.hidden,'one click closes controls again');
  pending=[{id:'new',file:'Unrecognized Octet.mid'},{id:'solo',file:'Solo.mid'}];await poll();await settle();

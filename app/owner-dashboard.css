@@ -298,3 +298,49 @@
 
 /* Reserve the scrollbar space before a request arrives, preventing width jumps. */
 html:has(.owner-dashboard){scrollbar-gutter:stable}
+
+/* Compact, bounded visual console. The layout never depends on queue length. */
+.owner-dashboard #owner-workspace{width:100%;max-width:1040px;margin:0 auto;padding:14px 14px 28px;min-width:0}
+.owner-dashboard .owner-topbar{max-width:1040px;margin:auto;padding:10px 14px;gap:12px;min-height:60px}
+.owner-dashboard .owner-brand{flex:0 0 auto;gap:9px}
+.owner-dashboard .owner-brand img{width:58px;height:38px}
+.owner-dashboard .owner-brand strong{font-size:18px;color:#e7cffc}
+.owner-dashboard .owner-brand span{white-space:nowrap;font-size:12px}
+.owner-dashboard .topbar-actions{justify-content:flex-end;gap:5px;min-width:0}
+.owner-dashboard .owner-live-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-areas:"now side" "queue side";grid-template-rows:auto 1fr;gap:10px 12px;align-items:start}
+.owner-dashboard .owner-now-strip{grid-area:now;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:5px 8px;margin:0;padding:10px 13px;background:linear-gradient(110deg,#26233d,#1c2c3a);border-color:#56516f}
+.owner-dashboard .owner-now-strip h2{grid-row:1;grid-column:1;font-size:14px;color:#d9c2ee;font-weight:600;margin:0}
+.owner-dashboard .owner-now-track{grid-column:1/-1;grid-row:2;min-width:0;overflow-wrap:anywhere}
+.owner-dashboard .owner-now-track .owner-playing-title{font-size:17px;line-height:1.35;margin:0}
+.owner-dashboard .owner-now-track .owner-secondary{font-size:13px}
+.owner-dashboard .owner-now-strip .owner-connection-hub{display:contents}
+.owner-dashboard .owner-now-strip .connection-hub-toggle{grid-column:2;grid-row:1;display:inline-flex;justify-content:center;align-items:center;width:34px;height:31px;min-height:0;padding:3px;border-radius:7px;border:1px solid #605a7766;background:#171b2c}
+.owner-dashboard .owner-now-strip .connection-hub-toggle:hover{background:#34364c}
+.owner-dashboard .owner-now-strip .connection-hub-toggle .ready{color:#71edac}
+.owner-dashboard .owner-now-strip .connection-hub-toggle .waiting{color:#ffd17d}
+.owner-dashboard .owner-now-strip .connection-hub-toggle .offline{color:#ff8b99}
+.owner-dashboard .owner-now-strip #owner-connection-controls:not([hidden]),.owner-dashboard .owner-now-strip .match-attention{grid-column:1/-1;min-width:0;margin:3px 0 0;padding:7px 0;border-top:1px solid #5b5876}
+.owner-dashboard .owner-now-strip .match-attention{padding:0}
+.owner-dashboard .owner-live-grid #request-queue{grid-area:queue;margin:0;padding:10px 12px;min-width:0;max-width:100%;background:#191c2e;border-color:#48465f}
+.owner-dashboard .owner-live-grid #request-queue.empty-requests{padding:9px 12px}
+.owner-dashboard .owner-live-grid .queue-heading{gap:6px}
+.owner-dashboard .owner-live-grid .queue-heading h2{font-family:inherit;font-size:16px;font-weight:650}
+.owner-dashboard .owner-live-grid .queue-heading h2 span{font-size:13px;padding:2px 7px}
+.owner-dashboard .owner-live-grid .queue-heading .edit-button{min-height:30px;padding:4px 7px;font-size:12px}
+.owner-dashboard .owner-live-grid .queue-heading .queue-actions{gap:5px}
+.owner-dashboard .owner-live-grid .queue-actions .request-gate{padding:2px 5px;max-width:100%;white-space:normal}
+.owner-dashboard .owner-live-grid .queue-list .next-request{border-color:#65bdb0;background:#203a3a}
+.owner-dashboard .owner-live-grid .queue-list .queue-song button:first-child{font-size:15px}
+.owner-dashboard .owner-live-grid .owner-live-side{grid-area:side;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;align-self:start}
+.owner-dashboard .owner-live-grid .private-band-panel{margin:0;border-color:#55516e}
+.owner-dashboard .owner-live-side .owner-show-card,.owner-dashboard .owner-live-side .owner-statistics{padding:6px 9px;background:#1b1c2e}
+.owner-dashboard .owner-live-side .owner-stat-summary{font-size:13px}
+.owner-dashboard .owner-tools-popover{margin-top:10px}
+.owner-dashboard .owner-now-strip .connection-hub-toggle:focus-visible{outline:2px solid #b4f4dd;outline-offset:2px}
+@media(max-width:699px){
+ .owner-dashboard #owner-workspace{padding:8px 8px 20px}
+ .owner-dashboard .owner-topbar{padding:7px 8px;align-items:center;flex-wrap:wrap}
+ .owner-dashboard .owner-live-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"now" "side" "queue";grid-template-rows:auto auto auto;gap:7px}
+ .owner-dashboard .owner-now-track .owner-playing-title{font-size:16px}
+}
+@media(pointer:coarse){.owner-dashboard .owner-now-strip .connection-hub-toggle{width:44px;height:44px}}
