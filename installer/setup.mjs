@@ -54,13 +54,17 @@ async function ensureTools(){
  if(!fs.existsSync(cli)||JSON.parse(fs.readFileSync(pkg,'utf8')).version!==WRANGLER)throw Error('The Cloudflare tool did not install correctly.');
  return cli;
 }
-const openUrl=async url=>{if(process.platform==='win32')await run('powershell.exe',['-NoProfile','-NonInteractive','-Command',"Start-Process '"+url+"'"]);else if(process.platform==='darwin')await run('open',[url]);else print('Open: '+url);};
+const openUrl=async url=>{if(process.platform==='win32')await run('powershell.exe',['-NoProfile','-NonInteractive','-Command',"Start-Process '"+url+"'"]);else if(process.platform==='darwin')await run('open',[url]);else if(process.platform==='linux')await run('xdg-open',[url]);else print('Open: '+url);};
 async function copyOwnerKey(key){
  if(process.platform==='win32'){
   // Send the secret via stdin, not an argument or log.
   await new Promise((resolve,reject)=>{const c=spawn('clip.exe',[],{stdio:['pipe','ignore','ignore'],windowsHide:true});c.on('error',reject);c.stdin.end(key);c.on('close',code=>code===0?resolve():reject(Error('Clipboard unavailable.')));});
  }else if(process.platform==='darwin'){
   await new Promise((resolve,reject)=>{const c=spawn('pbcopy',[],{stdio:['pipe','ignore','ignore']});c.on('error',reject);c.stdin.end(key);c.on('close',code=>code===0?resolve():reject(Error('Clipboard unavailable.')));});
+ }else if(process.platform==='linux'){
+  const candidates=process.env.WAYLAND_DISPLAY?[['wl-copy',[]],['xclip',['-selection','clipboard']],['xsel',['--clipboard','--input']]]:[['xclip',['-selection','clipboard']],['xsel',['--clipboard','--input']],['wl-copy',[]]];
+  for(const [exe,args] of candidates){try{await new Promise((resolve,reject)=>{const c=spawn(exe,args,{stdio:['pipe','ignore','ignore']});c.on('error',reject);c.stdin.on('error',reject);c.on('close',code=>code===0?resolve():reject(Error('Clipboard unavailable.')));c.stdin.end(key);});return;}catch{}}
+  throw Error('Clipboard unavailable.');
  }else throw Error('Clipboard unavailable.');
 }
 async function showSite(s){

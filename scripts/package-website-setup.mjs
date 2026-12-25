@@ -5,8 +5,8 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const target=path.resolve(process.argv[2]||path.join(root,'website-setup-package'));
 fs.mkdirSync(target,{recursive:true});
-for(const f of ['Install.cmd','Install.command','setup.mjs','START-HERE.txt'])fs.copyFileSync(path.join(root,'installer',f),path.join(target,f));
-fs.chmodSync(path.join(target,'Install.command'),0o755);
+for(const f of ['Install.cmd','Install.command','Install.sh','setup.mjs','START-HERE.txt'])fs.copyFileSync(path.join(root,'installer',f),path.join(target,f));
+for(const f of ['Install.command','Install.sh'])fs.chmodSync(path.join(target,f),0o755);
 fs.copyFileSync(path.join(root,'LICENSE'),path.join(target,'LICENSE'));
 for(const dir of ['dist/client','dist/server','drizzle']){
  const source=path.join(root,dir),dest=path.join(target,dir);

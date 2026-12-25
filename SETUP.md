@@ -2,21 +2,22 @@
 
 ## 1. Create your website on Cloudflare
 
-Your Songbook needs a website so listeners can browse and request music. The installer sets it up on your own Cloudflare account.
+Your Songbook needs a website so listeners can browse and request music. The installer sets it up on your own Cloudflare account. This is a one-time setup on one computer. Afterward, use the owner and listener pages in a modern browser on Windows, macOS or Linux. Listeners do not install anything.
 
 1. Create a [free Cloudflare account](https://dash.cloudflare.com/sign-up).
 2. [Download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip).
-3. Extract **all** files from the ZIP, then double-click the installer for your computer:
-   - **Windows:** `Install.cmd`
-   - **Mac (Intel or Apple silicon):** `Install.command` (opens in Terminal automatically).
+3. Extract **all** files from the ZIP, then run the installer for your computer:
+   - **Windows:** Double-click `Install.cmd`.
+   - **Mac (Intel or Apple silicon):** Double-click `Install.command` (opens in Terminal automatically).
+   - **Linux (64-bit Intel/AMD or ARM):** Open a terminal in the extracted folder and run `bash Install.sh`.
 4. Sign in to Cloudflare in the browser that opens. Confirm that you are using the **Workers Free** plan. If Cloudflare asks you to choose a free `workers.dev` subdomain, follow its prompt.
-5. Wait for the installer to create your website and private database. It opens your website and copies your private owner key. Select **Owner sign in** and paste the key.
+5. Wait for the installer to create your website and private database. It opens your website and copies your private owner key when clipboard access is available; otherwise open the key file shown by the installer. Select **Owner sign in** and paste the key.
 
 The first run downloads setup tools and may take a few minutes. Your listener link and private owner key are saved on your computer. Keep the key private. If setup is interrupted, run the installer again; it reuses your database and key.
 
 Free-plan limits apply. Do not select Workers Paid, R2, or a custom domain. [Cloudflare dashboard](https://dash.cloudflare.com/).
 
-**Beta status:** the package, installer recovery logic and Cloudflare deployment dry run passed. End-to-end Cloudflare login, deployment on a real account and native Windows/Mac double-click testing still need confirmation. If setup fails, report the problem rather than buying a plan. If macOS blocks the installer, report the exact message; do not disable your security settings.
+**Beta status:** the package, installer recovery logic and Cloudflare deployment dry run passed. Linux installer startup was tested with a simulated runtime. End-to-end Cloudflare login, deployment on a real account and native Windows, macOS and Linux installation testing still need confirmation. If setup fails, report the problem rather than buying a plan. If macOS blocks the installer, report the exact message; do not disable your security settings.
 
 ## 2. Install the Dalamud companion
 

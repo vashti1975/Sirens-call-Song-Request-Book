@@ -1,14 +1,17 @@
 # Siren’s Call Song Request Book — Community Edition
 
-A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. Your listeners can request songs from a phone, Mac or PC. Install the companion on the lead bard only. The website never starts game playback.
+A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. The owner and listener pages are designed for modern browsers on Windows, macOS and Linux; listeners can also use a phone. Install the companion on the lead bard only. The website never starts game playback.
 
 **Community beta:** the owner dashboard, request queue and database have automated checks. Follow the setup below; report installation or in-game problems under [Issues](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues). Do not replace an existing working songbook without a backup.
 
 ## Start here
 
+Create your website once, on one computer. After that, open it in your browser on any supported device. Listeners do not install anything.
+
 1. Create your website: [sign up for a free Cloudflare account](https://dash.cloudflare.com/sign-up), then [download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip). Extract the ZIP, then open the installer for your computer:
    - **Windows:** Double-click `Install.cmd`.
    - **Mac (Intel or Apple silicon):** Double-click `Install.command`.
+   - **Linux (64-bit Intel/AMD or ARM):** Open a terminal in the extracted folder and run `bash Install.sh`.
 2. [Install SongbookSync in Dalamud](SETUP.md#2-install-the-dalamud-companion).
 3. [Connect MidiBard 2](SETUP.md#3-connect-your-songbook), test one song, and share your website’s `/requests` link with listeners.
 

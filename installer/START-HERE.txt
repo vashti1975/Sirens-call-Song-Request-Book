@@ -1,7 +1,7 @@
 SIREN'S CALL SONGBOOK — WEBSITE SETUP (COMMUNITY BETA)
 
 1. Extract the entire ZIP to a regular folder.
-2. Windows: double-click Install.cmd. Mac: open Install.command (Mac bootstrap not yet tested on actual Mac hardware).
+2. Windows: double-click Install.cmd. Mac: double-click Install.command. Linux: open a terminal in the extracted folder and run bash Install.sh.
 3. Sign into your free Cloudflare account in the browser.
 4. Confirm the free plan and follow any Cloudflare first-time subdomain prompt.
 5. Your website opens. Click Owner sign in and paste your generated owner key.
@@ -16,4 +16,4 @@ If setup stops, open the installer again. It uses the same account, database, an
 Full guide:
 https://github.com/vashti1975/Sirens-call-Song-Request-Book/blob/main/SETUP.md
 
-Beta note: the package and simulated setup/recovery are tested. The first real Cloudflare authorization and live FFXIV connection still need a volunteer test.
+Beta note: the package and simulated setup/recovery are tested. Native Windows, Mac and Linux installation, real Cloudflare authorization and live FFXIV connection still need real-device verification. Use the hosted owner and listener pages in a modern browser on any of those operating systems.
