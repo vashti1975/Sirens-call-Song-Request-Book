@@ -123,7 +123,7 @@
 .owner-dashboard .owner-topbar{min-height:64px;padding-top:8px;padding-bottom:8px}
 .owner-dashboard .owner-brand img{width:54px;height:42px}
 .owner-dashboard .topbar-actions .edit-button{display:inline-flex;align-items:center;gap:5px;min-height:36px}
-.owner-live-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:12px;align-items:start}
+.owner-live-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;align-items:start;width:100%;min-width:0}
 .owner-live-grid > *{min-width:0}
 .owner-dashboard .owner-live-grid #request-queue{margin:0;padding:14px;min-height:0;box-shadow:none;scroll-margin:12px}
 .owner-dashboard .owner-live-grid .queue-heading{gap:8px;flex-direction:row;align-items:center;margin-bottom:10px}
@@ -200,8 +200,9 @@
 .owner-dashboard .owner-now-strip .owner-secondary{margin:0}
 .owner-dashboard .private-band-panel{margin:0 0 7px}
 .owner-live-grid{gap:7px}
-.owner-live-grid.no-requests{grid-template-columns:minmax(0,1fr)}
-.owner-live-grid.no-requests .owner-live-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.owner-live-grid .owner-live-side{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;min-width:0;width:100%}
+.owner-live-grid .owner-live-side>*{min-width:0;max-width:100%;box-sizing:border-box}
+.owner-live-grid .owner-live-side .owner-stat-summary{overflow-wrap:anywhere}
 .owner-dashboard .owner-live-grid #request-queue.empty-requests{padding:6px 10px;min-height:0}
 .owner-dashboard .empty-requests .queue-heading{margin:0!important;min-height:0}
 .owner-dashboard .empty-requests .queue-heading>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:2px 9px}
@@ -223,8 +224,8 @@
 .owner-live-side .owner-statistics summary{padding:0;line-height:1.6}
 .owner-dashboard .owner-live-side .owner-connection-hub{padding:6px 9px}
 .owner-dashboard .owner-tools{margin-top:7px}
-@media(max-width:900px){.owner-live-grid.has-requests{grid-template-columns:minmax(0,1fr)}.owner-live-grid.has-requests .owner-live-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
-@media(max-width:540px){.owner-live-grid.has-requests .owner-live-side,.owner-live-grid.no-requests .owner-live-side{grid-template-columns:minmax(0,1fr)}.owner-dashboard .owner-topbar .topbar-actions{flex-basis:auto}.owner-dashboard .owner-topbar{flex-wrap:wrap}.owner-dashboard main{padding-inline:7px}.owner-dashboard .owner-now-strip{padding:6px 8px}}
+@media(max-width:900px){.owner-live-grid .owner-live-side{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:540px){.owner-live-grid .owner-live-side{grid-template-columns:minmax(0,1fr)}.owner-dashboard .owner-topbar .topbar-actions{flex-basis:auto}.owner-dashboard .owner-topbar{flex-wrap:wrap}.owner-dashboard main{padding-inline:7px}.owner-dashboard .owner-now-strip{padding:6px 8px}}
 @media(pointer:coarse){.owner-dashboard .topbar-actions :is(.edit-button,.request-link),.owner-dashboard .owner-show-card .request-gate-button,.owner-dashboard .empty-requests .queue-heading .edit-button{min-height:44px}}
 .owner-dashboard.has-current main{padding-bottom:125px}
 @media(max-width:700px){.owner-dashboard.has-current main{padding-bottom:180px}}
@@ -288,3 +289,12 @@
 .owner-dashboard .owner-connection-hub .api-connect-fields{grid-template-columns:minmax(0,1fr)}
 @media(max-width:560px){.owner-dashboard .owner-tools-popover{padding:7px}.owner-dashboard .owner-tools-popover .search-field input{font-size:16px}}
 @media(pointer:coarse){.owner-dashboard .owner-tools-popover button,.owner-dashboard .owner-connection-hub :is(.connection-hub-actions,.connection-api-actions)>button{min-height:44px}}
+
+/* Prevent a long request title or action from widening the live workspace. */
+.owner-dashboard #owner-workspace,.owner-dashboard .owner-live-grid #request-queue{min-width:0;max-width:100%;box-sizing:border-box}
+.owner-dashboard .owner-live-grid .queue-heading>div,.owner-dashboard .owner-live-grid .queue-actions{min-width:0;max-width:100%}
+.owner-dashboard .owner-live-grid .queue-title-row{min-width:0;flex-wrap:wrap}
+.owner-dashboard .owner-live-grid .queue-song button:first-child{overflow-wrap:anywhere;max-width:100%}
+
+/* Reserve the scrollbar space before a request arrives, preventing width jumps. */
+html:has(.owner-dashboard){scrollbar-gutter:stable}
