@@ -29,3 +29,7 @@ ui.toggleRequestPanel();assert.equal(ui.state().ownerView,'live');assert.equal(u
 assert.match(s,/id="request-queue" hidden=\{!queueVisible\}/);
 assert.match(s,/Requests\{queue.length>0/);
 console.log('PASS: all four toolbar panels toggle open and closed; pending request count stays visible, switching tools works.');
+
+assert.match(s,/owner-passport-link[^]*?target="_blank" rel="noopener noreferrer"/);
+assert.match(css,/\.owner-dashboard \.owner-topbar \.topbar-actions\{flex-wrap:wrap\}/);
+console.log('PASS: compact optional Passport shortcut opens separately, toolbar wraps.');

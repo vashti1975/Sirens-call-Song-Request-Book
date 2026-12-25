@@ -348,3 +348,16 @@ html:has(.owner-dashboard){scrollbar-gutter:stable}
 /* Topbar panel toggles keep their open state visible without enlarging the controls. */
 .owner-dashboard .topbar-actions .edit-button[aria-expanded="true"]{background:#294a51;border-color:#6fb6b5;color:#e5fffb}
 .owner-dashboard .topbar-actions .edit-button b{font-size:12px;padding:0 5px;border-radius:6px;background:#171c2c;color:#d8eaff}
+
+/* Restrained visual polish, not additional layout or animated effects. */
+.owner-dashboard{--console-accent:var(--accent);--console-violet:var(--accent);--console-surface:var(--panel);--console-bg:var(--page);--console-edge:color-mix(in srgb,var(--accent) 29%,var(--panel));background:radial-gradient(ellipse at 15% 0,color-mix(in srgb,var(--console-violet) 15%,transparent),transparent 44%),radial-gradient(ellipse at 100% 10%,color-mix(in srgb,var(--console-accent) 10%,transparent),transparent 42%),var(--console-bg)}
+.owner-dashboard .owner-topbar{border-bottom:1px solid var(--console-edge);background:linear-gradient(100deg,color-mix(in srgb,var(--console-violet) 10%,var(--console-bg)),var(--console-bg) 70%);border-radius:0 0 12px 12px}
+.owner-dashboard .owner-topbar .topbar-actions{flex-wrap:wrap}
+.owner-dashboard .owner-brand strong{color:var(--console-violet)}
+.owner-dashboard .owner-now-strip{background:linear-gradient(112deg,color-mix(in srgb,var(--console-violet) 15%,var(--console-surface)),color-mix(in srgb,var(--console-accent) 11%,var(--console-surface)));border-color:var(--console-edge);box-shadow:0 4px 12px #0002}
+.owner-dashboard .owner-now-strip h2{color:var(--console-violet)}
+.owner-dashboard .owner-live-grid #request-queue,.owner-dashboard .owner-live-side .owner-compact-card{background:linear-gradient(145deg,color-mix(in srgb,var(--console-violet) 5%,var(--console-surface)),var(--console-surface));border-color:var(--console-edge);box-shadow:0 3px 12px #0002}
+.owner-dashboard .owner-live-grid .queue-heading h2,.owner-dashboard .owner-show-options>summary,.owner-dashboard .owner-stat-summary strong{color:var(--console-violet)}
+.owner-dashboard .owner-topbar .owner-passport-link{color:var(--console-violet);border-color:var(--console-edge);background:color-mix(in srgb,var(--console-violet) 8%,var(--console-surface))}
+.owner-dashboard .topbar-actions :is(button,a):focus-visible{outline:2px solid var(--console-accent);outline-offset:2px}
+.owner-dashboard .topbar-actions :is(.edit-button,.request-link):hover{border-color:var(--console-accent)}

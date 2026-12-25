@@ -74,3 +74,7 @@ This is a new starter, not a deployment backup. Keep personal catalogs outside t
 | Production owner receives 403 | Verify trusted identity and `SONGBOOK_OWNER_EMAIL`. |
 | New deployment has no requests/profiles | Runtime records are separate from this source backup. |
 | Companion disconnected | Pair it to the intended deployment and check `/songbooksync status`. |
+
+### Optional Concert Passport
+
+When a compatible Passport is deployed, set the Songbook Worker configuration `PASSPORT_ORIGIN` to its HTTPS origin (no path, query, or credentials). The owner toolbar then offers **Concert Passport**, opening the existing Owner Studio with `?view=owner` in a separate tab. Leave it unset when Passport is not installed. The Passport must independently authorize its owner; the shortcut grants no permissions.

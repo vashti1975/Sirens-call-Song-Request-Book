@@ -18,7 +18,7 @@ import OwnerPlayingLocation from "./owner-playing-location";
 import {formatDuration,parseDuration} from "../lib/durations";
 import type {ShowBudget} from "../lib/show-budget";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Bell, Mic, RefreshCw, RotateCcw, Volume2, Globe, Inbox, ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
+import { Bell, Mic, RefreshCw, RotateCcw, Volume2, Globe, Inbox, Ticket, ArrowDown, ArrowUp, ArrowUpDown, Clock3, ChevronLeft, ChevronRight, Disc3, Keyboard, ListMusic, LockKeyhole, MessageSquare, Search, Settings2, Star, UnlockKeyhole, X } from "lucide-react";
 import { compare, findSongs, normalize, setNames, type Song, type SortField } from "../lib/songs";
 
 import { musicSections, type MusicSection, type HolidaySettings } from "../lib/holiday-types";
@@ -33,7 +33,7 @@ function RequestStamp({times}: {times: number[]}) {
   return <span className="request-stamp" title={times.map(time => new Date(time).toLocaleString()).join(" · ")}><Clock3 size={14} aria-hidden="true" /><span>Requested at <time dateTime={first.toISOString()}>{first.toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})}</time>{times.length > 1 && <span> · {times.length} waiting</span>}</span></span>;
 }
 
-export default function Home() {
+export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|null}) {
   const requestAlert = useRequestAlert();
   const [ownerView,setOwnerView]=useState<"live"|"songs"|"setup"|"comments">("live");
   const toolsRef=useRef<HTMLElement>(null);
@@ -273,7 +273,7 @@ export default function Home() {
   return <div className={`songbook owner-dashboard ${current ? "has-current" : ""}`}>
     <button className="skip-link" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>Skip to songs</button>
     <div className="main-shell">
-      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><button className="edit-button" type="button" aria-expanded={queueVisible} aria-controls="request-queue" onClick={toggleRequestPanel}><Inbox size={16}/> Requests{queue.length>0&&<b aria-label={`${queue.length} waiting`}>{queue.length}</b>}</button><button className="edit-button" type="button" aria-expanded={ownerView==="songs"} aria-controls="owner-panel-songs" onClick={()=>toggleTools("songs")}><ListMusic size={16}/> Songs</button><button className="edit-button" type="button" aria-expanded={ownerView==="setup"} aria-controls="owner-panel-setup" onClick={()=>toggleTools("setup")}><Settings2 size={16}/> Maintenance</button><button className="edit-button" type="button" aria-expanded={ownerView==="comments"} aria-controls="owner-panel-comments" onClick={()=>toggleTools("comments")}><MessageSquare size={16}/> Comments{feedbackCount>0&&<b>{feedbackCount}</b>}</button><a className="request-link" href="/requests" target="_blank" rel="noreferrer"><Globe size={17} aria-hidden="true"/> Listener page</a></div></header>
+      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><button className="edit-button" type="button" aria-expanded={queueVisible} aria-controls="request-queue" onClick={toggleRequestPanel}><Inbox size={16}/> Requests{queue.length>0&&<b aria-label={`${queue.length} waiting`}>{queue.length}</b>}</button><button className="edit-button" type="button" aria-expanded={ownerView==="songs"} aria-controls="owner-panel-songs" onClick={()=>toggleTools("songs")}><ListMusic size={16}/> Songs</button><button className="edit-button" type="button" aria-expanded={ownerView==="setup"} aria-controls="owner-panel-setup" onClick={()=>toggleTools("setup")}><Settings2 size={16}/> Maintenance</button><button className="edit-button" type="button" aria-expanded={ownerView==="comments"} aria-controls="owner-panel-comments" onClick={()=>toggleTools("comments")}><MessageSquare size={16}/> Comments{feedbackCount>0&&<b>{feedbackCount}</b>}</button>{passportOwnerUrl&&<a className="request-link owner-passport-link" href={passportOwnerUrl} target="_blank" rel="noopener noreferrer"><Ticket size={16} aria-hidden="true"/> Concert Passport</a>}<a className="request-link" href="/requests" target="_blank" rel="noreferrer"><Globe size={17} aria-hidden="true"/> Listener page</a></div></header>
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
         {queueError&&<p className="feedback" role="alert">{queueError} <button onClick={refreshCatalog}>Try again</button></p>}
