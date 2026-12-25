@@ -237,3 +237,54 @@
 .owner-dashboard .owner-live-grid .queue-actions .request-gate strong{font-size:12px}
 .owner-dashboard .owner-live-grid .queue-actions .request-gate-button{min-height:26px;padding:3px 6px;font-size:12px}
 @media(pointer:coarse){.owner-dashboard .owner-live-grid .queue-actions .request-gate-button{min-height:44px}}
+
+/* Rarely used tools open beneath the live workspace; no full-width tabs or empty cards. */
+.owner-dashboard .owner-tools-popover{width:100%;max-width:520px;margin:8px 0 0;padding:8px 10px;border:1px solid #4d4a68;border-radius:9px;background:#191b2d;min-width:0;box-sizing:border-box}
+.owner-dashboard .owner-tools-popover.tools-songs{max-width:560px}.owner-dashboard .owner-tools-popover.tools-songs.has-library-results{max-width:850px}
+.owner-dashboard .owner-tools-popover.tools-comments{max-width:540px}
+.owner-dashboard .owner-tools-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:14px;color:#e0c7f1}
+.owner-dashboard .owner-tools-title>.edit-button{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:3px 7px;font-size:12px}
+.owner-dashboard .owner-tools-popover .owner-panel{min-height:0;margin:0;padding:0}
+.owner-dashboard .owner-tools-popover .owner-maintenance,.owner-dashboard .owner-tools-popover .owner-settings-card{margin:5px 0;padding:7px 9px;border-radius:7px}
+.owner-dashboard .owner-tools-popover .owner-maintenance>summary{font-size:14px;min-height:0;padding:2px 0}
+.owner-dashboard .owner-tools-popover .owner-maintenance>summary span{font-size:12px;margin-left:6px}
+.owner-dashboard .owner-tools-popover .owner-maintenance>div{padding:4px 0;font-size:13px;overflow-wrap:anywhere}
+.owner-dashboard .owner-tools-popover .owner-maintenance p{font-size:13px;margin:4px 0}
+.owner-dashboard .owner-tools-popover .owner-feedback{min-height:0;margin:0;padding:6px 8px;border:0;box-shadow:none}
+.owner-dashboard .owner-tools-popover .owner-feedback .queue-heading h2{font-size:14px;margin:0}
+.owner-dashboard .owner-tools-popover .owner-feedback .queue-heading p{display:none}
+.owner-dashboard .owner-tools-popover .owner-feedback .queue-empty{padding:3px 0;margin:3px 0 0;font-size:13px}
+.owner-dashboard .owner-tools-popover .owner-feedback .queue-heading .edit-button{min-height:28px;padding:3px 7px;font-size:12px}
+.owner-dashboard .owner-tools-popover .library-section{margin:0;padding:0;border:0;min-height:0}
+.owner-dashboard .owner-tools-popover .library-heading{padding:0 0 6px;gap:6px}
+.owner-dashboard .owner-tools-popover .library-heading h2{font-size:13px;margin:0;color:var(--muted)}
+.owner-dashboard .owner-tools-popover .library-heading .edit-button{padding:4px 8px;min-height:28px;font-size:13px}
+.owner-dashboard .owner-tools-popover .search-field{height:38px;padding:0 8px}
+.owner-dashboard .owner-tools-popover .search-field input{min-width:0;font-size:14px}
+.owner-dashboard .owner-tools-popover .owner-library-filters>summary{min-height:0;padding:5px 9px;font-size:13px}
+.owner-dashboard .owner-tools-popover .result-toolbar{padding:4px 0;margin:0;gap:5px;flex-wrap:wrap}
+.owner-dashboard .owner-tools-popover .result-actions{gap:6px;flex-wrap:wrap}
+.owner-dashboard .owner-tools-popover .result-actions button{min-height:26px;padding:3px 6px;font-size:12px}
+.owner-dashboard .owner-tools-popover .library-footer{padding:3px 0;margin:4px 0 0;border:0}
+.owner-dashboard .owner-tools-popover .library-footer .keyboard-help{font-size:12px;padding:3px 0}
+.owner-dashboard .owner-tools-popover .owner-page-controls{padding:6px 0}
+.owner-dashboard .owner-tools-popover .empty-state{padding:10px 6px}
+.owner-dashboard .owner-tools-popover .empty-state h3{font-size:15px;margin:4px}
+.owner-dashboard .owner-tools-popover .empty-state p{font-size:13px;margin:4px}
+.owner-dashboard .owner-tools-popover .song-table-wrap{max-width:100%;overflow-x:auto}
+.owner-dashboard .owner-connection-hub{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.owner-dashboard .owner-connection-hub .connection-hub-toggle{min-height:28px;gap:4px}
+.owner-dashboard .owner-connection-hub .connection-mode-label{font-size:12px}
+.owner-dashboard .owner-connection-hub .connection-hub-status{font-size:13px;gap:3px 6px;min-width:0}
+.owner-dashboard .owner-connection-hub .connection-hub-status small{font-size:11px}
+.owner-dashboard .owner-connection-hub #owner-connection-controls:not([hidden]){margin-top:4px;padding-top:5px}
+.owner-dashboard .owner-connection-hub :is(.connection-hub-header,.connection-hub-actions,.connection-api-actions,.status-command){gap:4px 6px;justify-content:flex-start;max-width:100%;min-width:0}
+.owner-dashboard .owner-connection-hub :is(.connection-hub-actions,.connection-api-actions)>button,.owner-dashboard .owner-connection-hub .status-command button{font-size:12px;min-height:27px;padding:4px 7px;line-height:1.35;white-space:normal;flex:0 1 auto}
+.owner-dashboard .owner-connection-hub .connection-api-actions{margin-top:5px;padding-top:5px}
+.owner-dashboard .owner-connection-hub .status-command{margin:4px 0}
+.owner-dashboard .owner-connection-hub .status-command code{font-size:12px;padding:3px 5px;max-width:100%}
+.owner-dashboard .owner-connection-hub .midibard-sync{max-width:100%;min-width:0;padding:7px;margin-top:6px}
+.owner-dashboard .owner-connection-hub :is(input,select,textarea){max-width:100%;min-width:0;box-sizing:border-box}
+.owner-dashboard .owner-connection-hub .api-connect-fields{grid-template-columns:minmax(0,1fr)}
+@media(max-width:560px){.owner-dashboard .owner-tools-popover{padding:7px}.owner-dashboard .owner-tools-popover .search-field input{font-size:16px}}
+@media(pointer:coarse){.owner-dashboard .owner-tools-popover button,.owner-dashboard .owner-connection-hub :is(.connection-hub-actions,.connection-api-actions)>button{min-height:44px}}
