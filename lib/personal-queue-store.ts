@@ -6,7 +6,7 @@ import {livePlayback,playbackState} from './playback';
 import {readConnectionState} from './connection-state';
 import {personalQueue,type QueueRow,type QueueTiming} from './personal-queue';
 export async function readPersonalQueue(request:Request){
- const userId=await listenerUserId(),visitor=request.headers.get('cookie')?.match(/(?:^|; )tramatic_listener=([0-9a-f-]{36})(?:;|$)/)?.[1]??null;
+ const userId=await listenerUserId(),visitor=request.headers.get('cookie')?.match(/(?:^|; )songbook_listener=([0-9a-f-]{36})(?:;|$)/)?.[1]??null;
  if(!userId&&!visitor)return {entries:[]};
  const showId=await currentShow(),songs=await catalog(),connection=await readConnectionState();
  const [{results:rows},playback,api]=await Promise.all([

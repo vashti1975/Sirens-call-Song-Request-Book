@@ -64,7 +64,7 @@ export async function POST(request:Request){
  }
  if(z.object({action:z.literal('refresh')}).safeParse(raw).success){
   const connection=await env.DB!.prepare("SELECT token_hash AS tokenHash FROM midibard_connection WHERE id='owner'").first<{tokenHash:string|null}>();
-  if(!connection?.tokenHash)return Response.json({error:'Connect Tramatic Sync with a key first.'},{status:409,headers});
+  if(!connection?.tokenHash)return Response.json({error:'Connect SongbookSync with a key first.'},{status:409,headers});
   const previous=await connectionRefreshState();
   const requestedAt=Math.max(Date.now(),(previous?.requestedAt||0)+1);
   await env.DB!.batch([

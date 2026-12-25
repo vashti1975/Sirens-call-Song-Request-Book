@@ -1,11 +1,11 @@
 # Songbook maintenance
 
-For work authorized by Trama on the original hosted Songbook and its canonical GitHub repository, read `docs/AUTOMATIC-UPDATES.md` and complete the change through validation, GitHub synchronization and any necessary companion release. Do not stop after changing only the website or promise a release before its build succeeds.
+Read `docs/AUTOMATIC-UPDATES.md` before maintaining this repository. Validate each change, synchronize GitHub, and publish necessary companion updates only after successful builds and regression tests.
 
-Preserve the reusable GitHub starter's generic appearance, empty catalog, independent migrations and private-data exclusions. Port shared fixes deliberately; never bulk-copy the production tree. Preserve saved pairing keys, listener collections and the current Site audience.
+Keep deployments independent and preserve their pairing keys, listener collections, and audience. Never bulk-copy live deployment data or credentials into source.
 
 Listener requests must never start music. Connecting, importing durations, polling, idle heartbeat and playback discovery remain read-only with respect to MidiBard playback/settings.
 
-Use `zunetrix/MidiBard2` for Alpha upstream checks and `docs/midibard-compatibility.json` for the reviewed baseline. Review new source/API changes before advancing it. Both companion variants require synchronized versions and successful Windows builds before a new installer feed is published.
+For upstream compatibility checks use the reviewed baseline in `docs/midibard-compatibility.json`; review exact changes before advancing it. Preserve existing compatibility targets and require successful Windows builds before updating installer feeds.
 
-This standing owner authorization does not authorize deploying a fork to the original owner's Site.
+When changing deployed web code, rebuild the downloadable website setup and verify its published checksum.

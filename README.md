@@ -38,4 +38,4 @@ Choose **Siren's call Song Request Book** (SongbookSync).
 - [Developer notes](docs/ARCHITECTURE.md)
 - [Report an issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues)
 
-This community starter begins with an empty song catalog and its own database. It is an unofficial fan project licensed under AGPL-3.0. 
+This is an unofficial fan project licensed under AGPL-3.0. 

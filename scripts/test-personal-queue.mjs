@@ -18,7 +18,7 @@ try{
  await syncTables();await currentShow();
  const now=Date.now(),realNow=Date.now;Date.now=()=>now;
  const as=id=>{globalThis.TEST_USER=id?{userId:id,email:id+'@example.test'}:null;};
- const get=(cookie='',search='')=>queue.GET(new Request('https://test/api/listener/queue'+search,{headers:cookie?{Cookie:'tramatic_listener='+cookie}:{}}));
+ const get=(cookie='',search='')=>queue.GET(new Request('https://test/api/listener/queue'+search,{headers:cookie?{Cookie:'songbook_listener='+cookie}:{}}));
  const read=async(cookie='')=>await (await get(cookie)).json();
  const a=songs[0],b=songs[1],c=songs[2],visitor=crypto.randomUUID(),other=crypto.randomUUID();
  for(const id of ['alice','bob'])sql.prepare('INSERT INTO listener_profiles(user_id,name,created_at,updated_at) VALUES(?,?,?,?)').run(id,id,now,now);
