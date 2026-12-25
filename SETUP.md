@@ -1,8 +1,22 @@
 # Get your Songbook running
 
-## 1. Install the Dalamud companion
+## 1. Create your website on Cloudflare
 
-No GitHub account or Cloudflare account is required to install the plugin.
+Your Songbook needs a website so listeners can browse and request music. The installer sets it up on your own Cloudflare account.
+
+1. Create a [free Cloudflare account](https://dash.cloudflare.com/sign-up).
+2. [Download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip).
+3. Extract **all** files from the ZIP. On Windows, double-click **Install.cmd**. On a Mac, open **Install.command** (Mac installer testing is still pending).
+4. Sign in to Cloudflare in the browser that opens. Confirm that you are using the **Workers Free** plan. If Cloudflare asks you to choose a free `workers.dev` subdomain, follow its prompt.
+5. Wait for the installer to create your website and private database. It opens your website and copies your private owner key. Select **Owner sign in** and paste the key.
+
+The first run downloads setup tools and may take a few minutes. Your listener link and private owner key are saved on your computer. Keep the key private. If setup is interrupted, run the installer again; it reuses your database and key.
+
+Free-plan limits apply. Do not select Workers Paid, R2, or a custom domain. [Cloudflare dashboard](https://dash.cloudflare.com/).
+
+**Beta status:** the package, installer recovery logic and Cloudflare deployment dry run passed. End-to-end Cloudflare login, deployment on a real account and native Windows/Mac double-click testing still need confirmation. If setup fails, report the problem rather than buying a plan.
+
+## 2. Install the Dalamud companion
 
 1. Open FFXIV on your **lead bard** with standard MidiBard 2 enabled. [Dalamud / XIVLauncher setup](https://goatcorp.github.io/).
 2. In game chat enter `/xlsettings`. Open **Experimental → Custom Plugin Repositories**.
@@ -12,11 +26,11 @@ No GitHub account or Cloudflare account is required to install the plugin.
    https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
    ```
 
-4. Enter `/xlplugins`, search for **Siren's call Song Request Book**, and install it. The community feed contains only **SongbookSync**. Do not install a second companion or the development version.
+4. Enter `/xlplugins`, search for **Siren's call Song Request Book**, and install it. Install it only on the lead bard.
 
-## 2. Connect your Songbook
+## 3. Connect your Songbook
 
-Open your existing Songbook website. If you do not have one yet, see the optional website hosting section below.
+Open the owner website created in step 1.
 
 1. On your owner website, click the small MidiBard connection indicator → **Pair normal MidiBard** → **Generate key**. Click **Copy command**.
 2. Paste the complete command into game chat and press Enter once. It includes your own HTTPS website and private key. Never share this command or the key.
@@ -25,14 +39,14 @@ Open your existing Songbook website. If you do not have one yet, see the optiona
 
 The companion is read-only for MidiBard playback. Requests never start songs. This beta is for **standard MidiBard 2**, not Alpha API, LightAmp or other players.
 
-## 3. Make it your own
+## 4. Make it your own
 
 - Open the owner dashboard → **Songs**. Add your song titles, artists and optional song sets; start with one known test song.
 - Configure title, logo and colors in appearance settings.
-- In **Maintenance → Listener rewards**, choose **Turn on** if you want optional listener profiles, favorites, music notes and stickers. Leave it off for requests only. Existing collections remain saved when switched off. On the independent Cloudflare deployment, optional listener profiles belong to the current browser; clearing the cookies or moving devices loses access. Do not promise cross-device recovery in this beta.
+- In **Maintenance → Listener rewards**, choose **Turn on** if you want optional listener profiles, favorites, music notes and stickers. Leave it off for requests only. Existing collections remain saved when switched off. On the independent Cloudflare deployment, optional listener profiles belong to the current browser; clearing the cookies or moving devices loses access. Cross-device recovery is not available in this beta.
 - Use the requests control to open or close requests before a show. Listeners can use `/requests` without a profile.
 
-## 4. Test before a show
+## 5. Test before a show
 
 - Open your website with `/requests` appended in a private browser tab.
 - Request your test song and confirm it appears in the owner queue.
@@ -41,40 +55,16 @@ The companion is read-only for MidiBard playback. Requests never start songs. Th
 - Turn rewards off/on in Maintenance as desired; requests work either way.
 - Share the listener link only after testing.
 
-## Optional: Host your own website (Cloudflare)
-
-Only follow this section if you need to host your own Songbook website. It is separate from installing the Dalamud plugin. Cloudflare's deployment process may ask you to authorize a repository account; that is a hosting-provider requirement, not a plugin requirement.
-
-1. Create or sign in to [Cloudflare](https://dash.cloudflare.com/sign-up). Choose the **Free** Workers plan; you do not need a custom domain, Workers Paid or R2. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/). Free quotas apply; if exceeded, the free service can stop responding rather than upgrade automatically.
-2. Open [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fvashti1975%2FSirens-call-Song-Request-Book). Follow the provider’s repository connection and deployment prompts.
-3. Give your Worker and new D1 database distinct names (for example `my-band-songbook` and `my-band-songs`). Do not select another band’s existing database.
-4. In the build settings, use these exact values (copy/paste, no editing source):
-   | Field | Value |
-   | --- | --- |
-   | Build command | `npm run build` |
-   | Deploy command | `npm run deploy:cloudflare` |
-   | Root directory | Repository root |
-   The deploy command applies the database migrations before publishing. If prompted for a preview command, disable automatic preview deployments; production uses your own database.
-5. Under **Secrets**, set `SONGBOOK_OWNER_KEY` to a unique password-manager-generated random value of at least 32 characters. Keep it private. Do not use the example development email as a password. Do not configure `SONGBOOK_AUTH_MODE=sites` on an independent Cloudflare deployment. If the deployment page does not offer secrets, add it from the Worker’s **Settings → Variables and Secrets → Add → Secret** after deployment.
-6. Click Deploy. Wait until it succeeds. Copy the HTTPS `workers.dev` address shown in the dashboard.
-7. Open the website in your browser. Select **Owner sign in**, enter your owner key, and sign in. The database is empty on purpose. If it says setup incomplete, check the required secret and deploy again.
-
-**Important:** this new Cloudflare onboarding path is a community beta; the live one-click provider flow has not yet been verified end-to-end. If the provisioning screen differs, report it rather than purchasing a plan or changing the code. Vercel is not a drop-in host for this D1-based version.
-
 ## Troubleshooting
 
 | Problem | What to do |
 |---|---|
-| Website setup incomplete | Set the owner secret (at least 32 random characters). |
-| Missing database tables | Verify the deploy command is `npm run deploy:cloudflare` and check deployment logs. |
-| Plugin not shown | Check the repository URL, enable it, save and refresh the plugin installer. |
-| Connection not green | Keep MidiBard 2 enabled; use `/songbooksync status` and the owner website reconnect button. Do not replace a key for ordinary refreshes. |
+| Setup stops | Run the installer again. It keeps your saved database and key. |
+| Website won't open | Check [Cloudflare](https://dash.cloudflare.com/) and free-plan usage. |
+| Owner key needed | Open the private owner key file shown by the installer. Never share it. |
+| Plugin not shown | Check the Dalamud repository URL, enable it, save and refresh the plugin installer. |
+| Connection not green | Keep MidiBard 2 enabled; use `/songbooksync status` and the owner website reconnect button. |
 | Filename not matched | Open Match or ignore and select the song once. |
-| Free quota exceeded | Pause the beta, check Cloudflare usage; do not upgrade unless you choose to. |
-| Something else | [Report a GitHub issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues). Do not include keys, account details or private data. |
+| Something else | [Report an issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues). Do not include keys or private data. |
 
-## Developer-only local testing
-
-Node.js 22.13+ and Git are required only for local source development, not for using the hosted songbook. Clone the repo, run `npm ci`, copy `.dev.vars.example` to `.dev.vars`, run `npm run db:local` and `npm run dev`. The loopback development identity is provided by the local preview. Run `npm run typecheck`, `npm run test:core` and `npm run build` before publishing an update.
-
-A ChatGPT Sites deployment requires trusted Sites authentication, a new DB, private owner email and `SONGBOOK_AUTH_MODE=sites`. Do not use that mode on a publicly reachable independent Worker. GitHub Pages cannot run this app's server and database.
+[Developer maintenance instructions](docs/WEBSITE-INSTALLER.md)

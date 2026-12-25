@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {install,makeState,validWebsite,configFor,deployUrl,sanitizedEnv} from '../installer/setup.mjs';
+const account={id:'a'.repeat(32),name:'Test account'},wrong={id:'b'.repeat(32),name:'Another account'},db='deadbeef-1234-1234-1234-123456789abc';
+let saved,dbRows=[],creates=0,migrations=0,deploys=0,keys=[],selected,allow=true,fail=false,available=[account];
+const options=()=>({state:saved,root:'/tmp/website package',persist:s=>saved={...s},choose:async list=>list[0],confirm:async a=>{selected=a.id;return allow},login:async()=>{},accounts:async()=>available,loadDatabases:async()=>dbRows,createDatabase:async name=>{creates++;dbRows.push({name,uuid:db});},writeConfig:async c=>{assert.equal(c.account_id,account.id);assert.equal(c.d1_databases[0].binding,'DB');assert.equal(c.assets.directory,'/tmp/website package/dist/client');assert.equal(c.preview_urls,false);assert(!c.r2_buckets);},applyMigrations:async()=>{migrations++;},deploy:async s=>{deploys++;keys.push(s.ownerKey);if(fail)throw Error('Provider unavailable');return 'https://'+s.name+'.bard-test.workers.dev/';},verify:async()=>true});
+allow=false;assert.equal(await install(options()),null);assert.equal(creates,0);assert.equal(saved,undefined);
+allow=true;fail=true;await assert.rejects(install(options()),/Provider unavailable/);assert.equal(creates,1);assert.equal(saved.databaseId,db);assert.equal(saved.status,'migrated');
+const previousKey=saved.ownerKey;
+available=[wrong];await assert.rejects(install(options()),/same Cloudflare account/);assert.equal(creates,1);assert.equal(deploys,1);
+available=[account];fail=false;const done=await install(options());assert.equal(done.status,'ready');assert.equal(creates,1);assert.equal(deploys,2);assert.equal(keys[0],keys[1]);assert.equal(done.ownerKey,previousKey);assert.equal(selected,account.id);
+await install(options());assert.equal(deploys,2,'completed installation never redeploys');
+assert.equal(validWebsite('https://'+done.name+'.bad.example/',done.name),false);
+assert.equal(validWebsite('https://evil@'+done.name+'.foo.workers.dev/',done.name),false);
+assert.equal(deployUrl(JSON.stringify({type:'deploy',worker_name:done.name,targets:[done.website]}),done.name),done.website);
+assert.throws(()=>deployUrl(JSON.stringify({type:'deploy',worker_name:done.name,targets:['https://bad.example']}),done.name));
+assert.equal(sanitizedEnv({CLOUDFLARE_ACCOUNT_ID:wrong.id,CLOUDFLARE_API_TOKEN:'secret'}).CLOUDFLARE_API_TOKEN,undefined);
+assert.equal(configFor(makeState(account.id),'/tmp/package').d1_databases[0].database_id,undefined);
+console.log('PASS: user confirmation, single account selection, independent D1, retry without duplicate database or key, wrong-account rejection, no redeployment, strict URL and sanitized auth environment.');

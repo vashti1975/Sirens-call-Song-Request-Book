@@ -6,15 +6,11 @@ A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. You
 
 ## Start here
 
-1. [Install the SongbookSync companion in Dalamud](SETUP.md#1-install-the-dalamud-companion). No GitHub account or website hosting account is needed to install the plugin.
-2. Open your Songbook website and [connect MidiBard 2](SETUP.md#2-connect-your-songbook). If you don't have a website yet, see the [separate website hosting guide](SETUP.md#optional-host-your-own-website-cloudflare).
-3. Test one song, then share your website’s `/requests` link with listeners.
+1. Create your website: [sign up for a free Cloudflare account](https://dash.cloudflare.com/sign-up), then [download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip). Extract the ZIP and double-click **Install.cmd** on Windows.
+2. [Install SongbookSync in Dalamud](SETUP.md#2-install-the-dalamud-companion).
+3. [Connect MidiBard 2](SETUP.md#3-connect-your-songbook), test one song, and share your website’s `/requests` link with listeners.
 
-### Optional: host your own Songbook website
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fvashti1975%2FSirens-call-Song-Request-Book)
-
-**Before pressing Deploy:** read the Cloudflare settings in [SETUP.md](SETUP.md). Do not select paid products.
+[Full step-by-step setup guide](SETUP.md)
 
 ### What you get
 
@@ -32,7 +28,7 @@ Add this repository to Dalamud:
 https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
 ```
 
-Choose **Siren's call Song Request Book** (SongbookSync). This community feed has only the generic plugin; there is no need to install Tramatic Sync. See [plugin setup](SETUP.md#1-install-the-dalamud-companion).
+Choose **Siren's call Song Request Book** (SongbookSync).
 
 ### Help and technical details
 
@@ -42,4 +38,4 @@ Choose **Siren's call Song Request Book** (SongbookSync). This community feed ha
 - [Developer notes](docs/ARCHITECTURE.md)
 - [Report an issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues)
 
-This community starter contains no private Tramatic records, songs, credentials, artwork or live hosting IDs. It is an unofficial fan project licensed under AGPL-3.0. Existing private installer URLs and release history are maintained for compatibility, not recommended for a new community setup.
+This community starter begins with an empty song catalog and its own database. It is an unofficial fan project licensed under AGPL-3.0. 
