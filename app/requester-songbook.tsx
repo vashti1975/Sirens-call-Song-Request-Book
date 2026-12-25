@@ -22,14 +22,14 @@ import {formatDuration} from "../lib/durations";
 import type {PublicBudget} from "../lib/show-budget";
 import {holidays,type Holiday,type HolidaySettings} from "../lib/holiday-types";
 import { type ListenerProfileData, requestAward } from "../lib/listener-rewards";
-export default function RequesterSongbook({embedded:embeddedProp=false}:{embedded?:boolean}) {
+export default function RequesterSongbook({embedded:embeddedProp=false,rewards=false}:{embedded?:boolean;rewards?:boolean}) {
  const {appearance}=useAppearance();
  const pageRef=useRef<HTMLElement>(null);
  const [stickerRequest,setStickerRequest]=useState<{id:string|null;serial:number}|null>(null);
  const placeSticker=(id:string|null)=>setStickerRequest(previous=>({id,serial:(previous?.serial||0)+1}));
  const [tab,setTab]=useState<"songs"|"profile">("songs");
  useEffect(()=>{
-  const syncTab=()=>setTab(window.location.hash==="#my-profile"?"profile":"songs");
+  const syncTab=()=>setTab(rewards&&window.location.hash==="#my-profile"?"profile":"songs");
   syncTab();window.addEventListener("hashchange",syncTab);
   return()=>window.removeEventListener("hashchange",syncTab);
  },[]);
@@ -42,7 +42,7 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  const [profile,setProfile]=useState<ListenerProfileData|null>(null),[profileBusy,setProfileBusy]=useState(false),[onlyFavorites,setOnlyFavorites]=useState(false),[rewardNotice,setRewardNotice]=useState("");
  const profileRef=useRef<ListenerProfileData|null>(null),profileSequence=useRef(0),profileWriting=useRef(false);
  function applyProfile(data:ListenerProfileData,announce=false){if(data.historyIncluded===false&&profileRef.current)data={...data,songCounts:profileRef.current.songCounts};const previous=profileRef.current;if(previous?.enabled&&data.enabled){if(announce&&data.totalRequests>previous.totalRequests){const milestone=data.totalRequests===1?1:Math.floor(data.totalRequests/5)*5;if(milestone>previous.totalRequests&&!previous.awards.some(a=>a.milestone===milestone))setRewardNotice(`New chibi sticker: “${requestAward(milestone).title}”! Place it on your profile in My rewards.`);}if(data.noteCount>previous.noteCount)setRewardNotice(`Your song was played! You earned ${data.noteCount-previous.noteCount} music ${data.noteCount-previous.noteCount===1?"note":"notes"}.`);}profileRef.current=data;setProfile(data);}
- async function loadProfile(announce=false,details=false){if(profileWriting.current)return true;const seq=++profileSequence.current;try{const r=await fetchWithTimeout('/api/listener?summary='+(details?'0':'1'),{cache:'no-store'});if(!r.ok)throw new Error('Your profile couldn’t load. Please refresh to try again.');const d=await r.json() as ListenerProfileData;if(seq===profileSequence.current)applyProfile(d,announce);return true;}catch(e){if(seq===profileSequence.current)setError(e instanceof Error?e.message:'Unable to load profile');return false;}}
+ async function loadProfile(announce=false,details=false){if(!rewards)return true;if(profileWriting.current)return true;const seq=++profileSequence.current;try{const r=await fetchWithTimeout('/api/listener?summary='+(details?'0':'1'),{cache:'no-store'});if(!r.ok)throw new Error('Your profile couldn’t load. Please refresh to try again.');const d=await r.json() as ListenerProfileData;if(seq===profileSequence.current)applyProfile(d,announce);return true;}catch(e){if(seq===profileSequence.current)setError(e instanceof Error?e.message:'Unable to load profile');return false;}}
  async function profileAction(action:Record<string,unknown>){if(profileWriting.current)return false;profileWriting.current=true;profileSequence.current++;setProfileBusy(true);try{const r=await fetch("/api/listener",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(action)});const d=await r.json() as ListenerProfileData&{error?:string};if(!r.ok)throw new Error(d.error||"Couldn’t save your profile.");applyProfile(d);return true;}catch(e){setError(e instanceof Error?e.message:"Unable to save profile");return false;}finally{profileWriting.current=false;setProfileBusy(false);}}
  const {lite,setLite}=usePerformanceMode();
  const catalogRevision=useRef(''),listenerRefresh=useRef(createRequestRefresh()).current;
@@ -87,9 +87,9 @@ export default function RequesterSongbook({embedded:embeddedProp=false}:{embedde
  return <main ref={pageRef} className={`listener-page${embedded?" listener-embed":""}`} data-theme={profile?.profile?.theme||"ocean"} data-performance={lite?"lite":"full"}><div className="listener-logo-header"><SongbookBrand/></div>
  <nav className="listener-main-tabs" aria-label="Listener songbook">
   <button type="button" aria-current={tab==="songs"?"page":undefined} onClick={()=>openTab("songs")}>♫ Song requests</button>
-  <button type="button" aria-current={tab==="profile"?"page":undefined} onClick={()=>openTab("profile")}><Heart size={17} aria-hidden="true"/> My profile</button>
+  {rewards&&<button type="button" aria-current={rewards&&tab==="profile"?"page":undefined} onClick={()=>openTab("profile")}><Heart size={17} aria-hidden="true"/> My profile</button>}
  </nav>
- {tab==="profile"?<section className="listener-profile-view" aria-label="My profile">
+ {rewards&&tab==="profile"?<section className="listener-profile-view" aria-label="My profile">
   <h1>My profile</h1><p>Favorites, request history and your collectible stickers.</p>
   <div id="listener-rewards">{embedded&&!profile?.enabled?<aside className="embed-profile-link"><a href="/requests#my-profile" target="_blank" rel="noopener noreferrer">Open your private profile <ExternalLink size={14}/></a></aside>:<ListenerProfile onOpen={()=>void loadProfile(false,true)} data={profile} busy={profileBusy} onAction={profileAction} onPlaceSticker={placeSticker}/>}
   <SpecialRewards data={profile} busy={profileBusy} onAction={profileAction} onPlaceSticker={placeSticker}/></div>

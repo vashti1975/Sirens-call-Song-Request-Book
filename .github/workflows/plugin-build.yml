@@ -78,7 +78,10 @@ jobs:
           git pull --ff-only origin main
           if ($LASTEXITCODE -ne 0) { throw 'Source branch advanced incompatibly. The release is retained; update the feed from its verified asset.' }
           Copy-Item plugin-dist/pluginmaster.json pluginmaster.json -Force
-          git add pluginmaster.json
+          $community = @(Get-Content pluginmaster.json -Raw | ConvertFrom-Json | Where-Object { $_.InternalName -eq "SongbookSync" })
+          $community[0].Description = "Community Songbook companion for standard MidiBard 2. Syncs song status, durations, played requests and optional /s announcements. Install only on the lead bard; pair to your own hosted songbook. Playback is read-only."
+          ConvertTo-Json -InputObject $community -Depth 10 | Set-Content community-pluginmaster.json -Encoding utf8
+          git add pluginmaster.json community-pluginmaster.json
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 1) {
             git commit -m "Publish Dalamud installer feed $tag [skip ci]"

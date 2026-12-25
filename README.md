@@ -1,85 +1,44 @@
-# Siren's Call Song Request Book
+# Siren’s Call Song Request Book — Community Edition
 
-A basic, customizable song-request program for Final Fantasy XIV bards and bard bands.
+A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. Your listeners can request songs from a phone, Mac or PC. Install the companion on the lead bard only. The website never starts game playback.
 
-This starter has an **empty catalog**, a simple slate-and-blue theme, and a generic moogle bard chibi. It contains no personal songs, song lists, song durations, filename matches, character images, band logos, private account grants or live-site database snapshots.
+**Community beta:** the owner dashboard, request queue and database have automated checks. Follow the setup below; report installation or in-game problems under [Issues](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues). Do not replace an existing working songbook without a backup.
 
-## Latest updates — December 8, 2026
+## Start here
 
-- Named, private sticker books with named pages, eight backgrounds, touch placement and bulk **Move page stickers into book** transfers. Saving the transfer commits both changes together.
-- Personal request positions and wait estimates, using live playback when available and an honest unavailable state when timing is uncertain.
-- API/companion connection status beside the owner request list, temporary API retries and recovery through the existing companion without re-pairing or losing connection drafts.
-- Independent Normal music, Halloween and Christmas switches, listener holiday availability notices and server-enforced request visibility.
-- Audible incoming-request alerts with a test button and volume control; keep the owner tab open and unmuted.
-- Seasonal reward windows and permanent collected ownership, with replaceable generic reward slots in this starter.
-- Existing appearance controls, empty catalog and generic artwork remain available. Companion **v1.3.6** adds read-only idle heartbeats; earlier v1.3.5 remains compatible with the website.
+1. Make a free [GitHub account](https://github.com/signup) and a free [Cloudflare account](https://dash.cloudflare.com/sign-up).
+2. Follow the [step-by-step website setup](SETUP.md). Cloudflare hosts your own songbook and database; no server purchase or custom domain required within free-plan limits.
+3. Follow the same guide to install the **SongbookSync** companion in Dalamud, pair your own website and test one song.
+4. Share your own website’s `/requests` link with listeners.
 
-## Performance and recovery
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fvashti1975%2FSirens-call-Song-Request-Book)
 
-Unchanged song lists no longer download on each live update. Profiles refresh less often, book pages load on opening, inactive listener tabs slow down, and owner request alerts continue in the background. A device-local Performance mode reduces animation and effects. Daily private backups retain 14 daily and 5 manual copies, with owner-only downloads and a checksum-checked restore tool.
+**Before pressing Deploy:** read the Cloudflare settings in [SETUP.md](SETUP.md). Do not select paid products.
 
-See [performance changes and simulated load results](docs/PERFORMANCE.md) and [backup setup and recovery](docs/DAILY-BACKUPS.md). A clean self-hosted copy must configure private R2 storage and an authorized backup schedule before unattended backups can run.
+### What you get
 
-## Included
+- Compact owner dashboard: now playing, next request, request open/closed, lifetime totals and most requested songs.
+- Automatic song matching and durations when the companion reports a recognized song; review only unmatched songs.
+- Searchable song catalog, song sets, private feedback and appearance customization.
+- Listener requests without an account; optional listener profiles, stickers and music-note rewards **off by default**.
+- Each website has its own empty catalog, D1 database, pairing key and owner sign-in.
 
-- Owner song management, listener requests, optional in-game names, queue controls, played status and Playing Next.
-- Search, filters, sorting, mobile layouts, request opening/closing and optional one-hour performance limits.
-- Optional listener profiles, favorites, music-note rewards, milestone stickers and simple collectible reward slots.
-- A compact Playing at feature with city choices, venue addresses and pasted FFXIV pin coordinates.
-- **Appearance controls** on the owner page: change title, subtitle, colors, logo, background image and default chibi, and optionally enable the animated music background. Images can be uploaded or supplied by URL.
-- Normal Dalamud installer support for the configurable Siren’s Call companion and the compatible Tramatic Sync variant, with Windows builds and versioned releases.
-- Persistent Ignore this song / Allow matching and same-key Refresh connection, with separate pending and confirmed connection status.
-- Database migrations, dependency lockfile, documentation and tests using invented fixtures.
+### Already have your website?
 
-![Default generic chibi](public/default-chibi.png)
+Add this repository to Dalamud:
 
-## Quick start
-
-Use Node.js 22.13 or newer.
-
-```bash
-npm ci
-# Copy .dev.vars.example to .dev.vars
-npm run db:local
-npm run dev
+```
+https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
 ```
 
-Open `http://localhost:5173/`, click Owner sign in, and add your own songs. The bundled local sign-in uses the example development identity. No music or song list is supplied.
+Choose **Siren's call Song Request Book** (SongbookSync). This community feed has only the generic plugin; there is no need to install Tramatic Sync. See [plugin setup](SETUP.md#3-install-the-dalamud-companion).
 
-```bash
-npm run typecheck
-npm run test:core
-npm run build
-```
+### Help and technical details
 
-## Documentation
+- [Setup and troubleshooting](SETUP.md)
+- [Customization](docs/CUSTOMIZATION.md)
+- [Privacy, data and backups](docs/DAILY-BACKUPS.md) (automatic R2 backups are not included in the free setup)
+- [Developer notes](docs/ARCHITECTURE.md)
+- [Report an issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues)
 
-- [Setup and hosting](SETUP.md)
-- [Feature guide](FEATURES.md)
-- [Appearance customization](docs/CUSTOMIZATION.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Rebuilding notes](docs/BACKUP-AND-RESTORE.md)
-- [Owner workspace](docs/OWNER-WORKSPACE.md)
-- [MidiBard2 Alpha API](docs/MIDIBARD-API.md)
-- [MidiBard companion](docs/MIDIBARD.md)
-- [Plugin build, installer and migration](docs/PLUGIN-INSTALLER.md)
-
-The web app uses React, TypeScript, Vinext/Vite, Cloudflare Workers and D1. Shared requests and protected owner actions require server hosting; GitHub Pages alone is insufficient. Sites supplies the production ChatGPT authentication integration; another host needs an equivalent trusted identity layer.
-
-This repository is a reusable starter. Uploading it does not modify or redeploy the original owner's songbook. The hosting manifest has no production project ID.
-
-Licensed under AGPL-3.0 (see LICENSE). Vendored dependency notices stay with their files. The default chibi is a newly generated generic asset; Final Fantasy XIV and associated game elements belong to their respective owners. This is an unofficial fan project.
-
-## Dalamud installation
-
-Add this repository URL under `/xlsettings` → **Experimental** → **Custom Plugin Repositories**, enable it and save:
-
-```text
-https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/pluginmaster.json
-```
-
-In `/xlplugins`, install **Siren’s Call Song Request Book** for a configurable hosted songbook, or **Tramatic Sync** when replacing the existing Tramatic development installation. Install one companion on the lead bard. Disable the development copy and remove its Dev Plugin Locations entry before enabling the installed copy. Keep the saved configuration; Tramatic Sync retains its internal name, `/tramaticsync` command and existing key format.
-
-The feed becomes usable after the first successful release build and public repository access. Each release includes compiler-built API 15 DLLs, matching manifests and checksums. In-game operation still needs verification in FFXIV. See the [installer guide](docs/PLUGIN-INSTALLER.md) for migration and recovery.
-
-Public installer mirror for the same compiled general and Tramatic packages: [https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json](https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json). This mirror remains usable while GitHub repository visibility is being changed.
+This community starter contains no private Tramatic records, songs, credentials, artwork or live hosting IDs. It is an unofficial fan project licensed under AGPL-3.0. Existing private installer URLs and release history are maintained for compatibility, not recommended for a new community setup.

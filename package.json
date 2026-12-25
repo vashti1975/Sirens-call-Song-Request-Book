@@ -15,7 +15,8 @@
     "db:local": "node scripts/local-database.mjs",
     "typecheck": "tsc --noEmit",
     "test:core": "node scripts/test-core.mjs",
-    "test:performance": "node scripts/test-performance.mjs"
+    "test:performance": "node scripts/test-performance.mjs",
+    "deploy:cloudflare": "node -e \"require('node:fs').rmSync('.wrangler/deploy/config.json',{force:true})\" && wrangler d1 migrations apply DB --remote --config wrangler.json && wrangler deploy --config wrangler.json"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

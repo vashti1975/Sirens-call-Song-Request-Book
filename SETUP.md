@@ -1,80 +1,74 @@
-# Set up or rebuild the songbook
+# Get your Songbook running
 
-## 1. Install
+## 1. Set up your website (Cloudflare)
 
-Install Node.js 22.13+ and Git. Clone the public repository:
+You do not need to know programming. The website is hosted separately from FFXIV. Your computer and your listeners do not need to run a web server.
 
-```bash
-git clone https://github.com/vashti1975/Sirens-call-Song-Request-Book.git
-cd Sirens-call-Song-Request-Book
-npm ci
-```
+1. Create or sign in to your [free GitHub account](https://github.com/signup).
+2. Create or sign in to [Cloudflare](https://dash.cloudflare.com/sign-up). Choose the **Free** Workers plan; you do not need a custom domain, Workers Paid or R2. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/). Free quotas apply; if exceeded, the free service can stop responding rather than upgrade automatically.
+3. Open [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fvashti1975%2FSirens-call-Song-Request-Book). Allow Cloudflare to create a copy in your GitHub account.
+4. Give your Worker and new D1 database distinct names (for example `my-band-songbook` and `my-band-songs`). Do not select another band’s existing database.
+5. In the build settings, use these exact values (copy/paste, no editing source):
+   | Field | Value |
+   | --- | --- |
+   | Build command | `npm run build` |
+   | Deploy command | `npm run deploy:cloudflare` |
+   | Root directory | Repository root |
+   The deploy command applies the database migrations before publishing. If prompted for a preview command, disable automatic preview deployments; production uses your own database.
+6. Under **Secrets**, set `SONGBOOK_OWNER_KEY` to a unique password-manager-generated random value of at least 32 characters. Keep it private. Do not use the example development email as a password. Do not configure `SONGBOOK_AUTH_MODE=sites` on an independent Cloudflare deployment. If the deployment page does not offer secrets, add it from the Worker’s **Settings → Variables and Secrets → Add → Secret** after deployment.
+7. Click Deploy. Wait until it succeeds. Copy the HTTPS `workers.dev` address shown in the dashboard.
+8. Open the website in your browser. Select **Owner sign in**, enter your owner key, and sign in. The database is empty on purpose. If it says setup incomplete, check the required secret and deploy again.
 
-The lockfile preserves dependency versions. Dependencies, build output and local database files are excluded from Git.
+**Important:** this new Cloudflare onboarding path is a community beta; the live one-click provider flow has not yet been verified end-to-end. If the provisioning screen differs, report it rather than purchasing a plan or changing the code. Vercel is not a drop-in host for this D1-based version.
 
-## 2. Local owner access
+## 2. Make it your own
 
-Copy `.dev.vars.example` to `.dev.vars`:
+- Open the owner dashboard → **Songs**. Add your song titles, artists and optional song sets; start with one known test song.
+- Configure title, logo and colors in appearance settings.
+- In **Maintenance → Listener rewards**, choose **Turn on** if you want optional listener profiles, favorites, music notes and stickers. Leave it off for requests only. Existing collections remain saved when switched off. On the independent Cloudflare deployment, optional listener profiles belong to the current browser; clearing the cookies or moving devices loses access. Do not promise cross-device recovery in this beta.
+- Use the requests control to open or close requests before a show. Listeners can use `/requests` without a profile.
 
-```bash
-cp .dev.vars.example .dev.vars
-```
+## 3. Install the Dalamud companion
 
-On Windows PowerShell use `Copy-Item .dev.vars.example .dev.vars`.
+1. Open FFXIV on your **lead bard** with standard MidiBard 2 enabled. [Dalamud / XIVLauncher setup](https://goatcorp.github.io/).
+2. In game chat enter `/xlsettings`. Open **Experimental → Custom Plugin Repositories**.
+3. Paste this URL in the repository field, add it, enable it, then save:
 
-The example contains only the development identity `seedy@sites.test`. The bundled local sign-in plugin supplies that identity after you click **Owner sign in** on localhost. The mock sign-in is restricted to loopback hosts and absent from production builds. ChatGPT-managed preview environments can use a different identity.
+   ```
+   https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
+   ```
 
-Production owner access uses `SONGBOOK_OWNER_EMAIL`, checked against the authenticated user's email in `lib/owner.ts`. Set the real secret through your hosting provider. Never commit a real `.dev.vars`, `.env`, pairing key or provider credential.
+4. Enter `/xlplugins`, search for **Siren's call Song Request Book**, and install it. The community feed contains only **SongbookSync**. Do not install a second companion or the development version.
+5. On your owner website, click the small MidiBard connection indicator → **Pair normal MidiBard** → **Generate key**. Click **Copy command**.
+6. Paste the complete command into game chat and press Enter once. It includes your own HTTPS website and private key. Never share this command or the key.
+7. Type `/songbooksync status` in game. Start one test song manually in MidiBard 2.
+8. Check the website connection indicator, **Now playing**, and duration. If the filename is ambiguous, use **Match or ignore** once. Confident matches are saved automatically; you do not need to match every song manually.
 
-## 3. Create a local database
+The companion is read-only for MidiBard playback. Requests never start songs. This beta is for **standard MidiBard 2**, not Alpha API, LightAmp or other players.
 
-```bash
-npm run db:local
-```
+## 4. Test before a show
 
-This applies the schema migrations in `drizzle/` to a local database using `wrangler.local.jsonc`. It always uses `--local` and stores state under `.wrangler/state`. The schema contains no song seed. Open the owner page and use Add song to build a new catalog.
-
-## 4. Run
-
-```bash
-npm run dev
-```
-
-Open `http://localhost:5173/` and click **Owner sign in**. Open `/requests` for listeners or `/requests/embed` for the compact embedded page. A fresh database has no pending requests or listener profiles. Generate a new companion connection key from this deployment; existing production keys are not included.
-
-The portable runner uses Vinext. ChatGPT-managed Linux workspaces use their configured execution profile.
-
-## 5. Test and build
-
-```bash
-npm run typecheck
-npm run test:core
-npm run build
-```
-
-The web/database suites use isolated test databases. They do not reset production data. Individual checks remain under `scripts/test-*.mjs`; `test-songbook.mjs` needs `--experimental-vm-modules` when run directly. Build output includes `dist/server/index.js` and client assets under `dist/`.
-
-## 6. Host
-
-This application needs a server and shared D1 database. GitHub Pages alone cannot run its protected APIs or request queue.
-
-The `.openai/hosting.json` declares the `DB` binding and has no production project ID. To publish with Sites, create a new Site, persist its returned project ID, bind a new D1 database as `DB`, apply schema migrations, configure Sign in with ChatGPT and set `SONGBOOK_OWNER_EMAIL`. Build/package/deploy through the Sites workflow. A GitHub commit does not publish the website. R2 is not required.
-
-For independent Cloudflare hosting, supply the Worker/client assets, D1 binding, production secrets and a trusted authentication integration. `app/chatgpt-auth.ts` expects identity headers authenticated by Sites. Do not trust identity headers supplied directly by public callers. `wrangler.local.jsonc` is a local database helper, not a complete independent production/authentication configuration.
-
-This is a new starter, not a deployment backup. Keep personal catalogs outside this repository. For an existing deployment, preserve its runtime database when changing source.
+- Open your website with `/requests` appended in a private browser tab.
+- Request your test song and confirm it appears in the owner queue.
+- Play it manually and verify the website marks the request played and advances the queue. If announcements are unwanted, type `/songbooksync announcements off`.
+- Close requests and check that a new request is blocked.
+- Turn rewards off/on in Maintenance as desired; requests work either way.
+- Share the listener link only after testing.
 
 ## Troubleshooting
 
-| Symptom | Check |
-| --- | --- |
-| Owner controls unavailable locally | Copy example variables, restart, use localhost/127.0.0.1 and click Owner sign in. |
-| Missing database tables | Run `npm run db:local` from the repository root. |
-| Empty song list | Expected: use Add song on the owner page. Songs and saved matches are excluded. |
-| Production owner receives 403 | Verify trusted identity and `SONGBOOK_OWNER_EMAIL`. |
-| New deployment has no requests/profiles | Runtime records are separate from this source backup. |
-| Companion disconnected | Pair it to the intended deployment and check `/songbooksync status`. |
+| Problem | What to do |
+|---|---|
+| Website setup incomplete | Set the owner secret (at least 32 random characters). |
+| Missing database tables | Verify the deploy command is `npm run deploy:cloudflare` and check deployment logs. |
+| Plugin not shown | Check the repository URL, enable it, save and refresh the plugin installer. |
+| Connection not green | Keep MidiBard 2 enabled; use `/songbooksync status` and the owner website reconnect button. Do not replace a key for ordinary refreshes. |
+| Filename not matched | Open Match or ignore and select the song once. |
+| Free quota exceeded | Pause the beta, check Cloudflare usage; do not upgrade unless you choose to. |
+| Something else | [Report a GitHub issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues). Do not include keys, account details or private data. |
 
-### Optional Concert Passport
+## Developer-only local testing
 
-When a compatible Passport is deployed, set the Songbook Worker configuration `PASSPORT_ORIGIN` to its HTTPS origin (no path, query, or credentials). The owner toolbar then offers **Concert Passport**, opening the existing Owner Studio with `?view=owner` in a separate tab. Leave it unset when Passport is not installed. The Passport must independently authorize its owner; the shortcut grants no permissions.
+Node.js 22.13+ and Git are required only for local source development, not for using the hosted songbook. Clone the repo, run `npm ci`, copy `.dev.vars.example` to `.dev.vars`, run `npm run db:local` and `npm run dev`. The loopback development identity is provided by the local preview. Run `npm run typecheck`, `npm run test:core` and `npm run build` before publishing an update.
+
+A ChatGPT Sites deployment requires trusted Sites authentication, a new DB, private owner email and `SONGBOOK_AUTH_MODE=sites`. Do not use that mode on a publicly reachable independent Worker. GitHub Pages cannot run this app's server and database.

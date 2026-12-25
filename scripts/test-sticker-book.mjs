@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 const sql=new DatabaseSync(':memory:');
 for(const name of readdirSync('drizzle').filter(name=>name.endsWith('.sql')).sort())sql.exec(readFileSync('drizzle/'+name,'utf8'));
+sql.exec("INSERT INTO show_state(id,show_id) VALUES('listener-rewards','on')");
 function statement(text,args=[]){return {bind(...values){return statement(text,values);},async run(){const result=sql.prepare(text).run(...args);return {success:true,meta:{changes:result.changes}};},async first(){return sql.prepare(text).get(...args)||null;},async all(){return {results:sql.prepare(text).all(...args)};}};}
 globalThis.TEST_ENV={SONGBOOK_OWNER_EMAIL:'owner@example.test',DB:{prepare:statement,async batch(items){sql.exec('BEGIN');try{const result=[];for(const item of items)result.push(await item.run());sql.exec('COMMIT');return result;}catch(error){sql.exec('ROLLBACK');throw error;}}}};
 globalThis.TEST_USER=null;

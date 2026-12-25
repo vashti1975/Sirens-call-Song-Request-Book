@@ -7,6 +7,7 @@ import type {ConnectionStatus} from "../lib/connection-status";
 import { useRequestAlert } from "./use-request-alert";
 import "./owner-dashboard.css";
 import SongbookBrand from "./songbook-brand";
+import OwnerRewards from "./owner-rewards";
 import OwnerAppearance from "./owner-appearance";
 import { pendingRequestTimes } from "../lib/request-times";
 import { createRequestRefresh } from "../lib/request-refresh";
@@ -315,7 +316,7 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
           <div className="owner-tools-title"><strong>{ownerView==="songs"?"Find a song":ownerView==="setup"?"Maintenance":"Comments"}</strong><button className="edit-button" type="button" onClick={()=>{closeTools();document.getElementById("owner-workspace")?.scrollIntoView({block:"start"});}}><X size={15} aria-hidden="true"/> Close</button></div>
         <section id="owner-panel-setup" className="owner-panel owner-settings" aria-label="Show settings" hidden={ownerView!=="setup"}>
           <OwnerAppearance/>
-          <BackupControls/><details className="owner-maintenance"><summary>Request totals <span>{queueLoaded?totalRequests:"—"} lifetime</span></summary><div><p>Reset lifetime request counts for every song. You’ll review a confirmation before anything changes.</p><button type="button" className="edit-button" disabled={queueBusy||!queueLoaded} onClick={()=>{totalsResetOperation.current=crypto.randomUUID();setTotalsResetError("");setConfirmTotalsReset(true);}}>Reset request totals</button><p className="owner-muted">Your private lifetime request total: <strong>{totalRequests}</strong></p></div></details>
+          <OwnerRewards/><BackupControls/><details className="owner-maintenance"><summary>Request totals <span>{queueLoaded?totalRequests:"—"} lifetime</span></summary><div><p>Reset lifetime request counts for every song. You’ll review a confirmation before anything changes.</p><button type="button" className="edit-button" disabled={queueBusy||!queueLoaded} onClick={()=>{totalsResetOperation.current=crypto.randomUUID();setTotalsResetError("");setConfirmTotalsReset(true);}}>Reset request totals</button><p className="owner-muted">Your private lifetime request total: <strong>{totalRequests}</strong></p></div></details>
         </section>
         <section id="owner-panel-comments" className="owner-panel" aria-label="Listener comments" hidden={ownerView!=="comments"}><OwnerFeedback onCountChange={setFeedbackCount}/></section>
         <section id="owner-panel-songs" className="owner-panel" aria-label="Song library" hidden={ownerView!=="songs"}>

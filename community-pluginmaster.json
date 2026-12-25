@@ -1,0 +1,29 @@
+[
+  {
+    "Author": "Siren's Call",
+    "Name": "Siren's call Song Request Book",
+    "InternalName": "SongbookSync",
+    "AssemblyVersion": "1.3.8.0",
+    "Description": "Community Songbook companion for standard MidiBard 2. Syncs song status, durations, played requests and optional /s announcements. Install only on the lead bard; pair to your own hosted songbook. Playback is read-only.",
+    "ApplicableVersion": "any",
+    "RepoUrl": "https://github.com/vashti1975/Sirens-call-Song-Request-Book",
+    "Tags": [
+      "bard",
+      "music",
+      "songbook",
+      "requests"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Live song status and automatic say announcements.",
+    "AcceptsFeedback": true,
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "DownloadLinkInstall": "https://github.com/vashti1975/Sirens-call-Song-Request-Book/releases/download/v1.3.8/SongbookSync.zip",
+    "DownloadLinkUpdate": "https://github.com/vashti1975/Sirens-call-Song-Request-Book/releases/download/v1.3.8/SongbookSync.zip",
+    "LastUpdate": 1797879747
+  }
+]

@@ -1,2 +1,4 @@
 # Portable local development only. Click Owner sign in on localhost.
 SONGBOOK_OWNER_EMAIL="seedy@sites.test"
+# Cloudflare deployment: replace with a unique randomly generated 32+ character secret.
+SONGBOOK_OWNER_KEY=""

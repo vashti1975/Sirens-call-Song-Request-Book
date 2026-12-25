@@ -1,3 +1,7 @@
+# Developer and legacy installer notes
+
+For a new public installation, use the current [setup guide](../SETUP.md) and community-only plugin feed. The remainder covers maintaining both installer variants.
+
 # Normal Dalamud installation
 
 Add this URL in `/xlsettings` → **Experimental** → **Custom Plugin Repositories**, enable it, and save:
@@ -39,7 +43,7 @@ python scripts/test-plugin-package.py
 python scripts/prepare-release.py --repository vashti1975/Sirens-call-Song-Request-Book
 ```
 
-Compiled packages and the release feed appear in `plugin-dist`. `public/SongbookSync-source.zip` is an optional source download and is not an installer ZIP. Build and packaging checks cannot verify actual game playback; the first live migration still needs the checks above.
+Compiled packages and the release feed appear in `plugin-dist`. Use the current repository source for builds, not old source archives. Build and packaging checks cannot verify actual game playback; the first live migration still needs the checks above.
 
 ## Connection recovery and solo files
 

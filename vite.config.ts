@@ -59,6 +59,7 @@ export default defineConfig(async ({ command }) => {
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
+        configPath: "./wrangler.local.jsonc",
         config: {
           ...localBindingConfig,
           ...(command === "serve"

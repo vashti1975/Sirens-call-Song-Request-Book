@@ -7,7 +7,9 @@ import {readStickerPlacements} from './listener-stickers';
 import {specialRewards,rewardAvailable} from './special-rewards';
 import {readStickerBook} from './sticker-book';
 
+import {rewardsEnabled,rewardsEnabledCondition} from "./rewards-settings";
 export async function listenerUserId(){
+ if(!await rewardsEnabled())return null;
  const user=await getChatGPTUser();
  if(!user?.userId)return null;
  const profile=await env.DB!.prepare("SELECT user_id FROM listener_profiles WHERE user_id=?").bind(user.userId).first();
@@ -16,7 +18,7 @@ export async function listenerUserId(){
 export async function listenerData({includeBook=true,includeHistory=true}:{includeBook?:boolean;includeHistory?:boolean}={}):Promise<ListenerProfileData>{
  const user=await getChatGPTUser();
  const empty:ListenerProfileData={signedIn:!!user,enabled:false,favorites:[],totalRequests:0,noteCount:0,nextMilestone:1,songCounts:[],awards:[],availableSpecialRewards:specialRewards.filter(reward=>rewardAvailable(reward)).map(reward=>reward.id)};
- if(!user)return empty;
+ if(!user||!await rewardsEnabled())return empty;
  const profile=await env.DB!.prepare("SELECT name,theme,featured,placements,sticker_unlock_through AS stickerUnlockThrough FROM listener_profiles WHERE user_id=?").bind(user.userId).first<{name:string;theme:string;featured:string;placements:string;stickerUnlockThrough:number}>();
  if(!profile)return empty;
  const [counts,favorites,notes,songs,purchases,book]=await Promise.all([
@@ -41,5 +43,5 @@ export async function listenerData({includeBook=true,includeHistory=true}:{inclu
 // This statement runs before marking requests played in the same D1 batch.
 // One row per fulfilled request makes retries, duplicate events and Undo safe.
 export function noteAwardStatement(where:string,args:(string|number)[],earnedAt:number){
- return env.DB!.prepare("INSERT OR IGNORE INTO listener_note_awards (request_id,user_id,song_id,earned_at) SELECT id,user_id,song_id,? FROM listener_requests WHERE user_id IS NOT NULL AND played_at IS NULL AND "+where).bind(earnedAt,...args);
+ return env.DB!.prepare("INSERT OR IGNORE INTO listener_note_awards (request_id,user_id,song_id,earned_at) SELECT id,user_id,song_id,? FROM listener_requests WHERE user_id IS NOT NULL AND played_at IS NULL AND "+rewardsEnabledCondition+" AND "+where).bind(earnedAt,...args);
 }

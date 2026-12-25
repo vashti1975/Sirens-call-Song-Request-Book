@@ -4,16 +4,15 @@ import {startPolling,fetchWithTimeout} from '../lib/adaptive-poll';
 import {createRequestRefresh} from '../lib/request-refresh';
 import {Radio,RadioTower,WifiOff,AlertCircle,Music2,RefreshCw,Settings2} from 'lucide-react';
 import './sync-controls.css';
-import MidiBardApi from './midibard-api';
+
 import CopyStatusCommand from './copy-status-command';
 import type {ConnectionStatus} from '../lib/connection-status';
 import type {Song} from '../lib/songs';
-const installerFeed='https://tramatic-songbook.affectionategecko4.chatgpt.site/pluginmaster.json';
+const installerFeed='https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json';
 type State={connection:null|{paired:number;lastSeen:number|null;lastFile:string|null;lastMatch:string|null;lastIgnored:boolean;refresh:null|{requestedAt:number;confirmedAt:number|null}};unmatched:{id:string;file:string}[];matches:{fileKey:string;songId:string;file:string}[];ignored:{fileKey:string;file:string}[];matchedSongCount:number};
 export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAttentionChange,connectionStatus,connectionStale=false}:{songs:Song[];onChange:()=>void;ownerView?:string;onOpenSetup?:()=>void;onAttentionChange?:(count:number)=>void;connectionStatus?:ConnectionStatus|null;connectionStale?:boolean}){
  const [hubOpen,setHubOpen]=useState(false);
  const [expanded,setExpanded]=useState(false);
- const [apiExpanded,setApiExpanded]=useState(false);
  const quick=connectionStatus!==undefined;
  const [choices,setChoices]=useState<Record<string,string>>({});
  const [state,setState]=useState<State|null>(null),[token,setToken]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[copied,setCopied]=useState(false);
@@ -80,7 +79,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
       <button className="edit-button" disabled={busy} onClick={()=>action({action:'disconnect'})}>Disconnect</button>
      </div>
     </details>}
-    {token&&<div className="sync-command"><p>Keep this key private. Replacing it disconnects the previous key.</p><code>/tramaticsync {token}</code><button className="edit-button" onClick={async()=>{try{await navigator.clipboard.writeText('/tramaticsync '+token);setCopied(true);}catch{setError('Select and copy the command manually.');}}}>{copied?'Copied':'Copy command'}</button></div>}
+    {token&&<div className="sync-command"><p>Keep this key private. Replacing it disconnects the previous key.</p><code>/songbooksync {typeof window!=='undefined'?window.location.origin:''} {token}</code><button className="edit-button" onClick={async()=>{try{await navigator.clipboard.writeText('/songbooksync '+window.location.origin+' '+token);setCopied(true);}catch{setError('Select and copy the command manually.');}}}>{copied?'Copied':'Copy command'}</button></div>}
 
    {!quick&&matchForm}
 
@@ -103,23 +102,22 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
 
    <details className="sync-section">
     <summary>Install companion &amp; help</summary>
-    <p>The companion checks MidiBard 2 when a song starts and saves its filename match automatically. Previously detected filenames that can be recognized are also added to your saved matches. Songs without a detected filename remain in your songbook and can match when you play them. Genre prefixes, music notes, punctuation and Octet Tramatiz labels are ignored. A clear, unique song title can match even when the artist or source is worded differently. The listener page shows Playing now while the game is playing; pause or stop clears it. Say chat announces each new song with title and artist, plus By Request and any supplied requester names. Pausing and resuming does not repeat the announcement. Use /tramaticsync announcements off to turn chat announcements off.</p>
-    <p>Companion v1.3.6 keeps your connection current between songs with a read-only heartbeat. It supports standard MidiBard 2, older Alpha builds, and Zune’s MidiBard2 Alpha 1.15.0.176. Update the companion in /xlplugins for the new Alpha playback session. Keep your chosen MidiBard version and the companion enabled on your lead bard’s PC. Only install the companion on one bard.</p>
+    <p>The companion checks MidiBard 2 when a song starts and saves its filename match automatically. Previously detected filenames that can be recognized are also added to your saved matches. Songs without a detected filename remain in your songbook and can match when you play them. Genre prefixes, music notes, punctuation and Octet Tramatiz labels are ignored. A clear, unique song title can match even when the artist or source is worded differently. The listener page shows Playing now while the game is playing; pause or stop clears it. Say chat announces each new song with title and artist, plus By Request and any supplied requester names. Pausing and resuming does not repeat the announcement. Use /songbooksync announcements off to turn chat announcements off.</p>
+    <p>Install the companion and standard MidiBard 2 on your lead bard. The companion sends read-only playback and duration updates.</p>
     <div className="sync-command"><p>Add this URL in <code>/xlsettings</code> → <strong>Experimental</strong> → <strong>Custom Plugin Repositories</strong>, enable it, and save:</p><code>{installerFeed}</code><button className="edit-button" onClick={async()=>{try{await navigator.clipboard.writeText(installerFeed);setError('');}catch{setError('Select and copy the repository URL manually.');}}}>Copy repository URL</button></div>
     <ol>
      <li>Open <code>/xlplugins</code>, find <strong>Siren's call Song Request Book</strong>, and install it.</li>
      <li>When switching from Dev Tools, disable the development copy and remove its <strong>Dev Plugin Locations</strong> entry before enabling the installed copy. Keep your saved configuration. Siren's call Song Request Book retains its existing key and command when the configuration is present.</li>
-     <li>Keep MidiBard 2 or MidiBard 2 Alpha enabled. Only run one companion on your lead bard. After updating, start a new song and check <code>/tramaticsync status</code> for the detected playback source. Your saved key stays the same.</li>
+     <li>Keep MidiBard 2 enabled. Only run one companion on your lead bard. After updating, start a new song and check <code>/songbooksync status</code> for the detected playback source. Your saved key stays the same.</li>
      <li>For first-time pairing, generate a connection key below and paste the command into game chat. Use Reconnect normal for an existing connection.</li>
     </ol>
-    <p>For connection trouble, use <strong>Reconnect normal</strong> to return playback updates to your paired companion, including when API mode is interrupted. Your existing key, saved matches, ignored songs, and requests stay saved. This works with your current companion; no download is needed.</p>
-    <p><small>Last contact shows the last successful contact, not a live connection check. Use <code>/tramaticsync status</code> in game to check the companion.</small></p>
+    <p>For connection trouble, use <strong>Reconnect normal</strong> to return playback updates to your paired companion, if playback updates stop. Your existing key, saved matches, ignored songs, and requests stay saved. This works with your current companion; no download is needed.</p>
+    <p><small>Last contact shows the last successful contact, not a live connection check. Use <code>/songbooksync status</code> in game to check the companion.</small></p>
    </details>
    {(error||pollError)&&<p role="alert">{error||pollError}</p>}
    <p><small>Start new show / reset clears the show’s played labels. The connection, filename matches, and ignored songs stay saved.</small></p>
   </div>
  </MatchPanel>
- <MidiBardApi onChange={onChange} dashboard={quick||!!ownerView} settingsVisible={quick?apiExpanded:!ownerView||ownerView==='setup'} compactPlayer={false} onOpenSetup={quick?()=>setApiExpanded(true):onOpenSetup} onToggleSettings={quick?()=>setApiExpanded(v=>!v):undefined} quickAccess={quick} serverApiSelected={connectionStatus?.source==='api'}/>
  </div>
  {quick&&!!state?.unmatched.length&&<details className="match-attention" aria-label="Songs waiting for a match">
   <summary><Music2 size={19} aria-hidden="true"/><strong role="status">{state.unmatched.length===1?'1 song needs matching':state.unmatched.length+' songs need matching'}</strong><span className="match-attention-file" title={state.unmatched[0].file}>{state.unmatched[0].file}{state.unmatched.length>1?' +'+(state.unmatched.length-1)+' more':''}</span><span className="match-attention-action">Match or ignore</span></summary>

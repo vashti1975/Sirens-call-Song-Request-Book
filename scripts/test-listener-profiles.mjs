@@ -10,6 +10,7 @@ for(const name of readdirSync('drizzle').filter(n=>n.endsWith('.sql')).sort()){
 
  sql.exec(readFileSync('drizzle/'+name,'utf8'));
 }
+sql.exec("INSERT INTO show_state(id,show_id) VALUES('listener-rewards','on')");
 function statement(text,args=[]){return {bind(...v){return statement(text,v)},async run(){return sql.prepare(text).run(...args)},async first(){return sql.prepare(text).get(...args)||null},async all(){return {results:sql.prepare(text).all(...args)}}};}
 globalThis.TEST_ENV={SONGBOOK_OWNER_EMAIL:'owner@example.test',DB:{prepare:statement,async batch(items){sql.exec('BEGIN');try{const r=[];for(const i of items)r.push(await i.run());sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}}}};
 globalThis.TEST_USER=null;
@@ -22,6 +23,9 @@ const as=(id)=>globalThis.TEST_USER=id?{userId:id,email:id+'@example.test'}:null
 const data=async()=>await (await profile.GET()).json();
 assert.equal((await profile.POST(action({action:'create'}))).status,401);
 assert.equal((await data()).signedIn,false);
+sql.exec("UPDATE show_state SET show_id='off' WHERE id='listener-rewards'");
+as('rewards-off');assert.equal((await profile.POST(action({action:'create'}))).status,403);assert.equal((await data()).enabled,false);
+sql.exec("UPDATE show_state SET show_id='on' WHERE id='listener-rewards'");as(null);
 const song=(await (await publicCatalog.GET()).json()).songs[0];
 const guestId=crypto.randomUUID();
 assert.equal((await requests.POST(action({id:guestId,songId:song.id},'/api/request'))).status,200);

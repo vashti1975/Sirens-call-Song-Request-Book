@@ -14,9 +14,9 @@ try{
  }}]});
  const {default:CopyStatusCommand}=await import(join(dir,'component.mjs'));
  const tree=CopyStatusCommand();assert.equal(tree.props.children[0].type,'code');
- assert.equal(tree.props.children[0].props.children,'/tramaticsync status');
+ assert.equal(tree.props.children[0].props.children,'/songbooksync status');
  const button=tree.props.children[1];assert.equal(button.props.type,'button');
- await button.props.onClick();assert.deepEqual(written,['/tramaticsync status']);assert.equal(status,'copied');
+ await button.props.onClick();assert.deepEqual(written,['/songbooksync status']);assert.equal(status,'copied');
  fail=true;await CopyStatusCommand().props.children[1].props.onClick();assert.equal(status,'failed');assert.equal(written.length,1);
  console.log('Passed: visible exact status command, copy and manual fallback.');
 }finally{delete globalThis.STATUS_TEST_REACT;rmSync(dir,{recursive:true,force:true});}

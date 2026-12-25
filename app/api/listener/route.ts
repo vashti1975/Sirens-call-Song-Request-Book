@@ -8,11 +8,13 @@ import { catalog } from "../../../lib/catalog";
 import {stickerAnchors,readStickerPlacements} from '../../../lib/listener-stickers';
 import {specialReward,rewardAvailable} from '../../../lib/special-rewards';
 import {stickerBookSchema} from '../../../lib/sticker-book';
+import {rewardsEnabled} from "../../../lib/rewards-settings";
 export const dynamic="force-dynamic";
 const placementsSchema=z.array(z.object({id:z.string().min(1).max(100),anchor:z.enum(stickerAnchors),x:z.number().finite().min(0).max(1),y:z.number().finite().min(0).max(1)})).max(1000);
 export async function GET(request?:Request){const summary=!!request&&new URL(request.url).searchParams.get('summary')==='1';return Response.json(await listenerData({includeBook:!request,includeHistory:!summary}),{headers:privateHeaders});}
 export async function POST(request:Request){
  if(!sameOrigin(request))return Response.json({error:"Invalid origin"},{status:403,headers:privateHeaders});
+ if(!await rewardsEnabled())return Response.json({error:"Listener rewards are turned off."},{status:403,headers:privateHeaders});
  const user=await getChatGPTUser();
  if(!user)return Response.json({error:"Sign in to use your listener profile."},{status:401,headers:privateHeaders});
  let raw;try{const text=await request.text();if(text.length>600000)return Response.json({error:'This profile update is too large.'},{status:413,headers:privateHeaders});raw=JSON.parse(text);}catch{return Response.json({error:"Invalid profile update"},{status:400,headers:privateHeaders});}

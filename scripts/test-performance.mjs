@@ -13,6 +13,7 @@ const dir=mkdtempSync(join(tmpdir(),'songbook-performance-'));
 globalThis.PERF_AUTH=new AsyncLocalStorage();
 function setup(label){
  const sql=new DatabaseSync(':memory:');for(const file of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())sql.exec(readFileSync('drizzle/'+file,'utf8'));
+sql.exec("INSERT INTO show_state(id,show_id) VALUES('listener-rewards','on')");
  const metrics={queries:0,ddl:0,requests:0,bytes:0,errors:0};
  function statement(text,args=[]){return {bind(...values){return statement(text,values);},async run(){metrics.queries++;if(/^CREATE|^ALTER/i.test(text))metrics.ddl++;const r=sql.prepare(text).run(...args);return {success:true,meta:{changes:r.changes}};},async first(){metrics.queries++;return sql.prepare(text).get(...args)||null;},async all(){metrics.queries++;return {success:true,results:sql.prepare(text).all(...args)};}};}
  // SQL statements are synchronous; serialize batches to model D1 transaction isolation.
