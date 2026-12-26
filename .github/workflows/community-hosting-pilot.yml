@@ -1,0 +1,74 @@
+name: Deploy isolated community pilot
+on:
+  push:
+    branches: [community-hosting-pilot]
+permissions:
+  contents: read
+concurrency:
+  group: sirens-community-pilot
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'vashti1975/Sirens-call-Song-Request-Book' && github.ref == 'refs/heads/community-hosting-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: community-hosting-pilot
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slot: '01'
+            token: CF_PILOT_01_TOKEN
+          - slot: '02'
+            token: CF_PILOT_02_TOKEN
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked public dependencies
+        run: npm ci
+      - name: Validate the generic Songbook
+        run: |
+          npm run typecheck
+          npm run test:core
+          npm run build
+      - name: Prepare isolated Worker configuration
+        env:
+          PILOT_TARGETS: ${{ secrets.CF_PILOT_TARGETS }}
+          PILOT_SLOT: ${{ matrix.slot }}
+        run: |
+          node --input-type=module <<'JS'
+          import {spawnSync} from 'node:child_process';
+          const target=JSON.parse(process.env.PILOT_TARGETS);
+          const slot=process.env.PILOT_SLOT;
+          if (!['01','02'].includes(slot) || target.db01 === target.db02 || target.db01 === target.registry || target.db02 === target.registry) throw new Error('Distinct pilot targets required');
+          for (const value of Object.values(target)) console.log('::add-mask::'+value);
+          const result=spawnSync(process.execPath,['scripts/pilot-config.mjs',slot,target.account,target['db'+slot],target.registry,target.subdomain],{stdio:'inherit'});
+          if(result.status!==0) process.exit(1);
+          JS
+      - name: Validate worker bundle and bindings
+        run: npx --no-install wrangler deploy --dry-run --config wrangler-pilot.json
+      - name: Deploy only the assigned Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets[matrix.token] }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --no-install wrangler deploy --config wrangler-pilot.json
+      - name: Initialize the slot session secret only if absent
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets[matrix.token] }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --no-install wrangler secret list --format json --config wrangler-pilot.json > "$RUNNER_TEMP/slot-secret-names.json"
+          if node --input-type=module -e 'import fs from "node:fs";const names=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(!Array.isArray(names))throw Error("Unexpected secret list");process.exit(names.some(s=>s.name==="SLOT_SESSION_SECRET")?0:2)' "$RUNNER_TEMP/slot-secret-names.json"; then
+            echo "Existing slot session secret retained."
+          else
+            code=$?
+            test "$code" -eq 2
+            openssl rand -hex 32 | npx --no-install wrangler secret put SLOT_SESSION_SECRET --config wrangler-pilot.json
+          fi
