@@ -57,7 +57,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets[matrix.token] }}
         run: |
           test -n "$CLOUDFLARE_API_TOKEN"
-          npx --no-install wrangler deploy --config wrangler-pilot.json
+          set -euo pipefail
+          export WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/pilot-upload.jsonl"
+          npx --no-install wrangler versions upload --config wrangler-pilot.json
+          version_id=$(node --input-type=module -e 'import fs from "node:fs";const entries=fs.readFileSync(process.env.WRANGLER_OUTPUT_FILE_PATH,"utf8").trim().split("\n").map(JSON.parse);const v=entries.find(x=>x.type==="version-upload")?.version_id;if(!/^[a-f0-9-]{36}$/.test(v??""))throw Error("No uploaded version ID");console.log(v)')
+          unset WRANGLER_OUTPUT_FILE_PATH
+          npx --no-install wrangler versions deploy "$version_id@100%" --yes --config wrangler-pilot.json
       - name: Initialize the slot session secret only if absent
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets[matrix.token] }}
