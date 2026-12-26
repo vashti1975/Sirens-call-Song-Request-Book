@@ -12,6 +12,7 @@ try {
  const legacyHash=await hashOwnerKey('4'.repeat(64));
  await db.prepare("INSERT INTO slots(id,origin,enabled,name,name_key,owner_hash,claimed_at) VALUES(3,'https://legacy.example.test',1,'Legacy test','legacy test',?,100)").bind(legacyHash).run();
  for(const sql of (await readFile(new URL('../lib/community-pilot/002-session-generations.sql',import.meta.url),'utf8')).split('-- statement-breakpoint'))await db.prepare(sql.trim()).run();
+ for(const sql of (await readFile(new URL('../lib/community-pilot/003-owner-recovery.sql',import.meta.url),'utf8')).split('-- statement-breakpoint'))await db.prepare(sql.trim()).run();
  const legacy=await db.prepare('SELECT * FROM slots WHERE id=3').first();
  assert.equal(legacy.owner_hash,legacyHash);assert.equal(legacy.claimed_at,100);
  assert.match(legacy.claim_generation,/^[a-f0-9]{64}$/);assert.match(legacy.owner_generation,/^[a-f0-9]{64}$/);
