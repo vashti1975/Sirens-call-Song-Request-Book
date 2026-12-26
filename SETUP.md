@@ -8,7 +8,7 @@ Your Songbook needs a website so listeners can browse and request music. The ins
 2. [Download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip).
 3. Extract **all** files from the ZIP, then run the installer for your computer:
    - **Windows:** Double-click `Install.cmd`.
-   - **Mac (Intel or Apple silicon):** Double-click `Install.command` (opens in Terminal automatically).
+   - **Mac (Intel or Apple silicon):** [Follow the Mac setup steps below](#mac-setup-without-installcommand), then continue with Cloudflare sign-in.
    - **Linux (64-bit Intel/AMD or ARM):** Open a terminal in the extracted folder and run `bash Install.sh`.
 4. Sign in to Cloudflare in the browser that opens. Confirm that you are using the **Workers Free** plan. If Cloudflare asks you to choose a free `workers.dev` subdomain, follow its prompt.
 5. Wait for the installer to create your website and private database. It opens your website and copies your private owner key when clipboard access is available; otherwise open the key file shown by the installer. Select **Owner sign in** and paste the key.
@@ -17,7 +17,18 @@ The first run downloads setup tools and may take a few minutes. Your listener li
 
 Free-plan limits apply. Do not select Workers Paid, R2, or a custom domain. [Cloudflare dashboard](https://dash.cloudflare.com/).
 
-**Beta status:** the package, installer recovery logic and Cloudflare deployment dry run passed. Linux installer startup was tested with a simulated runtime. End-to-end Cloudflare login, deployment on a real account and native Windows, macOS and Linux installation testing still need confirmation. If setup fails, report the problem rather than buying a plan. If macOS blocks the installer, report the exact message; do not disable your security settings.
+**Beta status:** the package, installer recovery logic and Cloudflare deployment dry run passed. Linux installer startup was tested with a simulated runtime. End-to-end Cloudflare login, deployment on a real account and native Windows, macOS and Linux installation testing still need confirmation. If setup fails, report the problem rather than buying a plan. If macOS blocks the installer, use the Mac setup steps below; do not disable your security settings.
+
+### Mac setup without Install.command
+
+macOS may block the downloaded `Install.command` because it is not Apple-notarized. Do not disable Gatekeeper or remove quarantine attributes.
+
+1. Download the [official Website Setup ZIP](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip) and open its [published SHA-256 checksum](https://github.com/vashti1975/Sirens-call-Song-Request-Book/blob/main/downloads/Songbook-Website-Setup.sha256). Verify the ZIP before extracting: open Terminal, type `shasum -a 256 ` (including the space), drag the ZIP from Finder into Terminal, and press Return. Compare the first 64 characters with the published checksum. If they do not match, stop and download again.
+2. Extract the entire verified ZIP. Install [Node.js 24 LTS from the official Node.js site](https://nodejs.org/en/download) using its macOS installer (.pkg). If Node.js 24 with npm is already installed, skip this step. Do not use third-party installers.
+3. Open Terminal, type `node ` (including the space), then drag the extracted `setup.mjs` file into Terminal and press Return. This launches the same Cloudflare setup using the official Node runtime, without opening the unsigned `Install.command` file.
+4. Continue with the Cloudflare browser sign-in and Free plan steps above.
+
+This is a one-time installation on the owner's computer. The script is open source and uses the same setup and recovery logic as the original installer. This alternative has been checked against the source, but still needs real Mac testing. If security checks reject any subsequent download, stop and send the exact message.
 
 ## 2. Install the Dalamud companion
 
@@ -62,6 +73,7 @@ The companion is read-only for MidiBard playback. Requests never start songs. Th
 
 | Problem | What to do |
 |---|---|
+| Mac refuses to open Install.command | Follow the [Mac setup steps](#mac-setup-without-installcommand). Do not turn off Gatekeeper. |
 | Setup stops | Run the installer again. It keeps your saved database and key. |
 | Website won't open | Check [Cloudflare](https://dash.cloudflare.com/) and free-plan usage. |
 | Owner key needed | Open the private owner key file shown by the installer. Never share it. |

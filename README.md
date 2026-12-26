@@ -10,7 +10,7 @@ Create your website once, on one computer. After that, open it in your browser o
 
 1. Create your website: [sign up for a free Cloudflare account](https://dash.cloudflare.com/sign-up), then [download Website Setup](https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/downloads/Songbook-Website-Setup.zip). Extract the ZIP, then open the installer for your computer:
    - **Windows:** Double-click `Install.cmd`.
-   - **Mac (Intel or Apple silicon):** Double-click `Install.command`.
+   - **Mac (Intel or Apple silicon):** [Follow the Mac setup steps](SETUP.md#mac-setup-without-installcommand) using the official Node.js installer. No security setting changes.
    - **Linux (64-bit Intel/AMD or ARM):** Open a terminal in the extracted folder and run `bash Install.sh`.
 2. [Install SongbookSync in Dalamud](SETUP.md#2-install-the-dalamud-companion).
 3. [Connect MidiBard 2](SETUP.md#3-connect-your-songbook), test one song, and share your website’s `/requests` link with listeners.
