@@ -43,4 +43,8 @@ Choose **Siren's call Song Request Book** (SongbookSync).
 - [Developer notes](docs/ARCHITECTURE.md)
 - [Report an issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues)
 
-This is an unofficial fan project licensed under AGPL-3.0. 
+This is an unofficial fan project licensed under AGPL-3.0.
+
+## Optional Discord gig-start announcements
+
+Set up your own band's scheduled announcements using the [gig announcement guide](docs/GIG-ANNOUNCEMENTS.md). Disabled by default; requires no private Tramatic tools.
