@@ -1,3 +1,4 @@
+import {slotOwnerContext} from "../lib/community-pilot/slot-owner.mjs";
 import {communityAuth} from "../lib/community-auth";
 import {withReadCache} from "../lib/read-cache";
 import handler from "vinext/server/fetch-handler";
@@ -6,8 +7,15 @@ import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 
 const worker = {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
-    const auth = env as unknown as {SONGBOOK_AUTH_MODE?:string;SONGBOOK_OWNER_KEY?:string};
-    if(!import.meta.env.DEV && auth.SONGBOOK_AUTH_MODE !== 'sites'){
+    const auth = env as unknown as {SONGBOOK_AUTH_MODE?:string;SONGBOOK_OWNER_KEY?:string;REGISTRY?:D1Database;SLOT_ID?:string;SLOT_ORIGIN?:string;SLOT_SESSION_SECRET?:string};
+    if(auth.SONGBOOK_AUTH_MODE === 'community-slot'){
+      let slot;
+      try { slot=await slotOwnerContext(request,auth); } catch { slot=null; }
+      if(!slot)return new Response('This community Songbook is not available yet.',{status:503,headers:{'Cache-Control':'no-store'}});
+      const verified=await communityAuth(request,slot.sessionSecret,slot.verifyOwner);
+      if(verified instanceof Response)return verified;
+      request=verified;
+    } else if(!import.meta.env.DEV && auth.SONGBOOK_AUTH_MODE !== 'sites'){
       const verified=await communityAuth(request,auth.SONGBOOK_OWNER_KEY);
       if(verified instanceof Response)return verified;
       request=verified;

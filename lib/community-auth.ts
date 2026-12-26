@@ -18,7 +18,7 @@ async function identity(request:Request,secret:string):Promise<Identity|null>{
  if(!equal(signature,await sign(secret,id+'.'+expiry)))return null;
  return {id,email:id==='owner'?ownerEmail:id+'@songbook.invalid'};
 }
-export async function communityAuth(request:Request,secret:string|undefined):Promise<Request|Response>{
+export async function communityAuth(request:Request,secret:string|undefined,verifyOwner?:(key:string)=>Promise<boolean>):Promise<Request|Response>{
  const url=new URL(request.url),headers=new Headers(request.headers);
  for(const key of [...headers.keys()])if(key.startsWith('oai-authenticated-user-'))headers.delete(key);
  if(!secret||secret.length<32)return error('Songbook setup incomplete: configure a random owner secret of at least 32 characters.',503);
@@ -35,7 +35,7 @@ export async function communityAuth(request:Request,secret:string|undefined):Pro
   if(Number(request.headers.get('content-length')||0)>4096)return error('Form too large.',413);
   if(listener){if(current)return redirect(back);const age=365*86400;return redirect(back,await issue(secret,'listener-'+crypto.randomUUID(),age),age);}
   const form=await request.formData().catch(()=>null);
-  const key=form?.get('key');if(typeof key!=='string'||key.length>512||!equal(await sign(secret,key),await sign(secret,secret)))return error('Incorrect owner key. Return to the sign-in page and try again.',401);
+  const key=form?.get('key');if(typeof key!=='string'||key.length>512||!(verifyOwner?await verifyOwner(key):equal(await sign(secret,key),await sign(secret,secret))))return error('Incorrect owner key. Return to the sign-in page and try again.',401);
   const age=12*3600;return redirect('/',await issue(secret,'owner',age),age);
  }
  if(url.pathname==='/signout-with-chatgpt')return redirect('/requests','',0);
