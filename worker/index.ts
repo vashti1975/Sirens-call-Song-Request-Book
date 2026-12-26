@@ -12,7 +12,7 @@ const worker = {
       let slot;
       try { slot=await slotOwnerContext(request,auth); } catch { slot=null; }
       if(!slot)return new Response('This community Songbook is not available yet.',{status:503,headers:{'Cache-Control':'no-store'}});
-      const verified=await communityAuth(request,slot.sessionSecret,slot.verifyOwner);
+      const verified=await communityAuth(request,slot.sessionSecret,slot.verifyOwner,slot.ownerSessionSecret);
       if(verified instanceof Response)return verified;
       request=verified;
     } else if(!import.meta.env.DEV && auth.SONGBOOK_AUTH_MODE !== 'sites'){
