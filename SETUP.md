@@ -83,7 +83,7 @@ The companion is read-only for MidiBard playback. Requests never start songs. Th
 | Website won't open | Check [Cloudflare](https://dash.cloudflare.com/) and free-plan usage. |
 | Owner key needed | Open the private owner key file shown by the installer. Never share it. |
 | Plugin not shown / unknown repository | Check the exact community-only URL in section 2. Remove the stale or duplicate Songbook repository entry, add the correct one, enable it, save and refresh. |
-| Plugin visible but installation fails | Fully restart FFXIV once and retry. If it fails again, send the relevant Dalamud error from `/xllog`, OS and plugin version. Do not share keys, bypass Mac security or add the private Tramatic feed. |
+| Plugin visible but installation fails | Fully restart FFXIV once and retry. If it fails again, send the relevant Dalamud error from `/xllog`, OS and plugin version. Do not share keys, bypass Mac security or add unrelated repositories. |
 | Companion key rejected after an owner recovery | For the next generation-bound hosted pilot revision, generate a new pairing command after signing in with the replacement owner key. A normal refresh does not require this. Existing pilot testers should continue using their current credentials until notified of an approved upgrade. |
 | Connection not green | Keep MidiBard 2 enabled; use `/songbooksync status` and the owner website reconnect button. |
 | Filename not matched | Open Match or ignore and select the song once. |

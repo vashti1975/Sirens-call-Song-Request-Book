@@ -1,6 +1,6 @@
 # Community pilot session revocation (development only)
 
-The production Tramatic Songbook and the invited Mac tester are intentionally unchanged. This patch is for the next hosted community pilot revision, not the automatic deployment branch.
+The invited test deployment is intentionally unchanged. This patch is for the next hosted community pilot revision, not the automatic deployment branch.
 
 ## Problem and fix
 
