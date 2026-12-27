@@ -22,3 +22,18 @@ const other=await communityAuth(new Request(url+'/requests',{headers:{cookie:lis
 assert.match(other.headers.get('oai-authenticated-user-id'),/^listener-/);
 assert.notEqual(other.headers.get('oai-authenticated-user-email'),'owner@songbook.invalid');
 console.log('PASS: missing secret fails closed, identity spoof and forged cookies rejected, owner and listener isolated.');
+
+const back='/passport-link?state='+'a'.repeat(32);
+const link=url+'/signin-with-chatgpt?return_to='+encodeURIComponent(back);
+const help=await communityAuth(new Request(link),secret);
+assert.equal(help.status,200);
+assert.equal(help.headers.get('set-cookie'),null);
+const instructions=await help.text();
+assert.match(instructions,/same browser/);
+assert.ok(instructions.includes('href="'+back+'"'));
+assert.doesNotMatch(instructions,/owner key|<form/i);
+const resume=await communityAuth(new Request(link,{headers:{cookie:listenerCookie}}),secret);
+assert.equal(resume.status,303);
+assert.equal(resume.headers.get('location'),back);
+assert.equal(resume.headers.get('set-cookie'),null);
+console.log('PASS: Passport preserves listener state and guides signed-out browsers back to the original collection.');

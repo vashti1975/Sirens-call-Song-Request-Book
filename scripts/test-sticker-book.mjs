@@ -69,8 +69,33 @@ try{
  const completed=await moved.json();assert.deepEqual(completed.profile.placements,[]);assert.deepEqual(completed.profile.featured,[]);
  assert.deepEqual(completed.stickerBook.pages,transferred.pages);assert.equal(completed.noteCount,initial.noteCount);assert.deepEqual(completed.awards,initial.awards);
  assert.equal((await move(transferred)).status,409,'a repeated transfer cannot duplicate stickers');assert.equal((await read()).stickerBook.pages.length,completed.stickerBook.pages.length);
+ // A style change from an older client must leave the currently saved layout alone.
+ const style={action:'profile',name:'Fixture',theme:'ember'};
+ assert.equal((await post({...style,featured:layout.map(item=>item.id)})).status,200);
+ assert.deepEqual((await read()).profile.placements,[]);
+ assert.equal((await post({action:'stickers',placements:layout})).status,200);
+ assert.equal((await post({...style,featured:[]})).status,200);
+ assert.equal((await post({...style,theme:'ocean'})).status,200);
+ assert.deepEqual((await read()).profile.placements,layout);
+ assert.equal((await read()).profile.theme,'ocean');
+
+ // Tab A saves unchanged contents. A move in tab B has an identical destination
+ // but an outdated revision, so both records must stay untouched on conflict.
+ assert.equal((await save(completed.stickerBook)).status,200);
+ const untouched=await read();
+ assert.equal((await move(completed.stickerBook)).status,409);
+ assert.deepEqual(await read(),untouched);
+ assert.equal((await move(untouched.stickerBook)).status,200);
+ assert.deepEqual((await read()).profile.placements,[]);
+
  const samePage=transferPageStickers(completed.stickerBook,['request:1','request:5'],completed.stickerBook.pages.at(-1).id);
  assert.equal(samePage.pages.at(-1).stickers.length,completed.stickerBook.pages.at(-1).stickers.length,'existing destination stickers are not duplicated');
+ for(const count of [74,77,78]){
+  const pageName='A'.repeat(count)+'🎵';
+  const split=transferPageStickers(emptyStickerBook(),Array.from({length:65},(_,i)=>'item-'+i),null,pageName);
+  assert.equal(split.pages[1].name,pageName);
+  assert.equal(split.pages[2].name,(count===74?pageName:'A'.repeat(count))+' 2');
+ }
  const many=transferPageStickers(emptyStickerBook(),Array.from({length:130},(_,i)=>'sticker-'+i),null,'Large collection');
  assert.equal(many.pages.length,4);assert.equal(many.pages.slice(1).reduce((n,page)=>n+page.stickers.length,0),130);
  assert.equal(new Set(many.pages.slice(1).flatMap(page=>page.stickers.map(sticker=>sticker.id))).size,130);

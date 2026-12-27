@@ -25,11 +25,3 @@ export async function showStatuses(songs:Song[],selectedShowId?:string) {
   return [song.id,{...(grouped.get(songKey(song))||{requested:false,played:false}),playing,...(playing&&telemetry?.positionSeconds!=null&&telemetry.durationSeconds!=null?{positionSeconds:telemetry.positionSeconds,durationSeconds:telemetry.durationSeconds}:{})}];
  }));
 }
-
-// Return only the song identity; request names, times and the queue stay private.
-export async function playingNextSongId(songs:Song[],statuses:Record<string,{playing?:boolean}>,selectedShowId?:string) {
- const showId=selectedShowId??await currentShow();
- const {results}=await env.DB!.prepare("SELECT song_id AS songId FROM listener_requests WHERE played_at IS NULL AND show_id=? ORDER BY created_at ASC, id ASC").bind(showId).all<{songId:string}>();
- const available=new Set(songs.map(song=>song.id));
- return results.find(row=>available.has(row.songId)&&!statuses[row.songId]?.playing)?.songId??null;
-}

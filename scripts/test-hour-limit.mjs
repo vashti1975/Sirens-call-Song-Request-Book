@@ -47,6 +47,31 @@ await send(a.id);await patch({action:'mark-song-played',songId:b.id});time=await
 await patch({action:'mark-song-played',songId:b.id});assert.equal((await budget()).playedSeconds,2400,'a repeated manual performance counts again');
 await reset();await send(a.id);let queue=(await ownerData()).queue;const waiting=queue[0];await patch({id:waiting.id});assert.equal((await budget()).totalSeconds,1800);assert.equal((await budget()).queuedSeconds,0);await patch({id:waiting.id});assert.equal((await budget()).playedSeconds,1800,'clearing retries do not add another play');await patch({id:waiting.id,undo:true});time=await budget();assert.equal(time.playedSeconds,0);assert.equal(time.queuedSeconds,1800,'Undo restores the reservation');
 await reset();await send(a.id);await send(a.id);queue=(await ownerData()).queue;await patch({id:queue[0].id});time=await budget();assert.equal(time.playedSeconds,1800);assert.equal(time.queuedSeconds,0,'other listeners requesting the same completed performance do not charge a second performance');
+await send(b.id);
+assert.equal((await (await cat.GET()).json()).playingNextSongId,b.id,'an earlier duplicate was covered by the completed performance');
+await reset();
+const wallClock=Date.now;
+try {
+ let now=wallClock();
+ Date.now=()=>now;
+ await send(a.id);
+ const first=(await ownerData()).queue[0];
+ now+=2000;
+ await patch({id:first.id});
+ const originalCompletion=now;
+ now+=2000;
+ await send(a.id);
+ assert.equal((await send(b.id)).status,409);
+ now+=2000;
+ await patch({id:first.id});
+ assert.equal(sql.prepare('SELECT played_at FROM listener_requests WHERE id=?').get(first.id).played_at,originalCompletion);
+ assert.equal((await budget()).totalSeconds,3600,'the replay still reserves its time');
+ const publicView=await (await cat.GET()).json();
+ assert.equal(publicView.playingNextSongId,a.id);
+ assert.equal(publicView.showLimit.remainingSeconds,0);
+ assert(!JSON.stringify(publicView).includes('waitingIds'));
+ assert.equal((await send(b.id)).status,409,'retry cannot reopen a full show');
+} finally { Date.now=wallClock; }
 await reset();const unmatchedId=crypto.randomUUID();await play({...midiEvent(a,unmatchedId),file:'Not a recognizable song.mid'});assert.equal((await budget()).unknownPlayed,1);assert.equal((await send(a.id)).status,409);
 await midiManage.POST(http('/api/midibard/manage',{action:'match',id:unmatchedId,songId:b.id}));assert.equal((await budget()).unknownPlayed,0);assert.equal((await budget()).playedSeconds,1200);
 await reset();

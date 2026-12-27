@@ -6,7 +6,10 @@ const hex=(bytes:ArrayBuffer|Uint8Array)=>Array.from(new Uint8Array(bytes instan
 const equal=(a:string,b:string)=>{if(a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0};
 async function sign(secret:string,value:string){const k=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);return hex(await crypto.subtle.sign('HMAC',k,enc.encode(value)));}
 type Identity={id:string;email:string};
-const safeReturn=(value:string|null)=>value?.startsWith('/requests')?'/requests#my-profile':'/';
+function safeReturn(value:string|null){
+ if(value && /^\/passport-link\?state=[a-f0-9]{32}$/.test(value))return value;
+ return value?.startsWith('/requests')?'/requests#my-profile':'/';
+}
 const cookie=(value:string,age:number)=>cookieName+'='+value+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
 const redirect=(to:string,value?:string,age=0)=>new Response(null,{status:303,headers:{Location:to,'Cache-Control':'no-store',...(value!==undefined?{'Set-Cookie':cookie(value,age)}:{})}});
 const error=(msg:string,status:number)=>new Response(msg,{status,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'}});
@@ -25,6 +28,17 @@ export async function communityAuth(request:Request,secret:string|undefined,veri
  const current=await identity(request,secret,ownerSessionSecret);
  if(url.pathname==='/signin-with-chatgpt'){
   const back=safeReturn(url.searchParams.get('return_to')),listener=back.startsWith('/requests');
+  // A new browser identity cannot recover a collection from another browser.
+  // Keep the validated Passport state intact without asking fans for an owner key.
+  if(back.startsWith('/passport-link?')){
+   if(request.method!=='GET')return error('Open the original Passport link to continue.',405);
+   if(current)return redirect(back);
+   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Link your collection</title>
+    <main><h1>Open your original Songbook profile</h1>
+    <p>This collection belongs to the browser where you created your Songbook profile. Open the Passport link in that same browser and device.</p>
+    <p><a href="${back}">Try the Passport link again</a></p></main></html>`,
+    {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'"}});
+  }
   if(request.method==='GET'){
    if(current&&(listener||current.id==='owner'))return redirect(back);
    const body=listener?'Create a private profile for this browser. Clearing your browser cookies or changing devices loses access.':'Enter your Songbook owner key.';

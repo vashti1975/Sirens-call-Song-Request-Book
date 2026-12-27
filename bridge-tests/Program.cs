@@ -29,6 +29,20 @@ var changed=tracker.Observe(new DisplayOnly(),true,0,22000)!;
 if(changed.Action!="start")throw new Exception("Next song must start a new session");
 tracker.Baseline(playback);
 if(tracker.Observe(playback,true,30,24000)!=null)throw new Exception("Pairing must not announce the song already playing");
+tracker.Observe(playback,false,30,26000);
+if(tracker.Observe(playback,true,30,28000)!=null)throw new Exception("Pairing followed by resume must remain quiet");
+var pairedReplay=tracker.Observe(playback,true,0,30000);
+if(pairedReplay?.Action!="start")throw new Exception("Pairing must allow the next replay on the same object");
+tracker.Baseline(playback,30);
+var fastReplay=tracker.Observe(playback,true,1,32000);
+if(fastReplay?.Action!="start")throw new Exception("A restart before the first poll must also be detected");
+var lateTitle=new LateTitle();
+if(tracker.Observe(lateTitle,true,0,34000)!=null)throw new Exception("Missing metadata must not start a session");
+lateTitle.FilePath="Second.mid";
+var ready=tracker.Observe(lateTitle,true,2,36000);
+if(ready is not {Action:"start",File:"Second.mid"}||ready.EventId==fastReplay.EventId)throw new Exception("A late title needs its own start event");
+if(tracker.Observe(lateTitle,true,3,37000)!=null)throw new Exception("Late title repeated a start");
+Console.WriteLine("Passed pairing replay, immediate restart and delayed title checks.");
 var safe=SayText.Command("By Request by Name\n/p <pos> ♪ Title — Artist ♪");
 if(!safe.StartsWith("/s ")||safe.Contains('\n')||safe.Contains('<')||safe.Contains('>'))throw new Exception("Only a single plain say command is permitted");
 var longCommand=SayText.Command(new string('曲',300));
@@ -36,3 +50,4 @@ if(System.Text.Encoding.UTF8.GetByteCount(longCommand)>450)throw new Exception("
 Console.WriteLine("Passed: song-start identity, heartbeat, pause/resume, repeat playback, new songs, pairing baseline, fixed say channel, control/macro removal and UTF-8 byte limits.");
 class InternalPlayback {internal string FilePath=>"C:\\Music\\My Song.mid";internal string DisplayName=>"Other";}
 class DisplayOnly {internal string FilePath=>"";internal string DisplayName=>"Fallback song";}
+class LateTitle {internal string FilePath {get;set;}="";}

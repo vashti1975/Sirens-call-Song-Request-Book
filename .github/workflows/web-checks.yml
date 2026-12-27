@@ -2,7 +2,7 @@ name: Web and database checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, community-hosting-pilot]
   push:
     branches: [main]
   workflow_dispatch:

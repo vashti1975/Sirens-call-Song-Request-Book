@@ -65,7 +65,11 @@ as('owner');
 assert.equal((await owner.PATCH(action({id:ids[0]},'/api/manage','PATCH'))).status,200);
 as('alice');assert.equal((await data()).noteCount,1);
 as('bob');assert.equal((await data()).noteCount,0);
-as('owner');await owner.PATCH(action({id:ids[0]},'/api/manage','PATCH'));await owner.PATCH(action({id:ids[0],undo:true},'/api/manage','PATCH'));await owner.PATCH(action({id:ids[0]},'/api/manage','PATCH'));
+as('owner');await owner.PATCH(action({id:ids[0]},'/api/manage','PATCH'));await owner.PATCH(action({id:ids[0],undo:true},'/api/manage','PATCH'));
+as('alice');
+assert.equal((await data()).songCounts[0].played,0,'Undo reopens the request');
+assert.equal((await data()).noteCount,1,'Undo preserves the earned note');
+as('owner');await owner.PATCH(action({id:ids[0]},'/api/manage','PATCH'));
 as('alice');assert.equal((await data()).noteCount,1,'completion retry and Undo cannot farm notes');
 // A real MidiBard start fulfills remaining requests; replayed event is safe.
 const token='b'.repeat(64);sql.prepare("INSERT INTO midibard_connection (id,token_hash) VALUES ('owner',?)").run(await hashToken(token));
@@ -150,6 +154,15 @@ as('bob');assert.equal((await data()).noteCount,1);assert.deepEqual((await data(
 assert.equal((await decorate([{id:'special:fat-cat',anchor:'page',x:0,y:0}])).status,400,'other listeners cannot place my purchases');
 as('owner');await owner.PATCH(action({action:'reset-show'},'/api/manage','PATCH'));
 as('alice');assert.equal((await data()).ownedSpecialRewards.length,2);assert.equal((await data()).noteCount,0,'show reset preserves purchases and spending');
+as('later');await profile.POST(action({action:'create'}));
+const laterId=crypto.randomUUID();
+assert.equal((await requests.POST(action({id:laterId,songId:song.id},'/api/request'))).status,200);
+sql.exec("UPDATE show_state SET show_id='off' WHERE id='listener-rewards'");
+as('owner');assert.equal((await owner.PATCH(action({id:laterId},'/api/manage','PATCH'))).status,200);
+sql.exec("UPDATE show_state SET show_id='on' WHERE id='listener-rewards'");
+as('later');
+assert.equal((await data()).songCounts[0].played,1,'fulfilled during a rewards pause');
+assert.equal((await data()).noteCount,0,'no retroactive rewards');
 as(null);assert(!JSON.stringify(await data()).includes('ownedSpecialRewards'));assert(!JSON.stringify(await (await publicCatalog.GET()).json()).includes('special:fat-cat'));
 console.log('PASS: special reward authentication, origin, server pricing, insufficient funds, idempotent exchanges, concurrent spending, private ownership, purchased sticker placement, persistence and earned-note history.');
 console.log('PASS: optional guests and account opt-in, personal favorites and counts, first/fifth/every-five milestones, unique later sayings, retries and account rate limits, authorization and origin checks, private profile themes and earned-only decoration, manual/MidiBard note awards exactly once, separate accounts, show resets preserve collections, anonymous/public privacy.');

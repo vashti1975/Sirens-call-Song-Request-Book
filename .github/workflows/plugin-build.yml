@@ -2,7 +2,7 @@ name: Build and publish Dalamud companions
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, community-hosting-pilot]
     paths: ['bridge/**', 'bridge-tramatic/**', 'bridge-tests/**', 'scripts/*plugin*.py', 'scripts/prepare-release.py', '.github/workflows/plugin-build.yml']
   push:
     branches: [main]
