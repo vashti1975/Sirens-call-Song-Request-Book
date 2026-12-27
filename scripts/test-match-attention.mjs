@@ -52,8 +52,8 @@ try{
  assert(text(alert()).includes('2 songs need matching'));assert(text(alert()).includes('Unrecognized Octet.mid'));
  assert(nodes(tree).find(node=>node.props?.id==='owner-companion-settings').props.hidden,'normal settings stay closed');
  nodes(alert()).find(node=>node.type==='select'&&node.props.id==='match-new').props.onChange({target:{value:'a'}});render();
- button('Save match').props.onClick();await settle();assert.equal(posts[0].action,'match');assert.equal(posts[0].songId,'a');assert(text(alert()).includes('1 song needs matching'));
- button('Ignore this song').props.onClick();await settle();assert.deepEqual(posts[1],{action:'ignore',id:'solo'});assert.equal(alert(),undefined,'resolved alert disappears');
+ button('Link to song').props.onClick();await settle();assert.equal(posts[0].action,'match');assert.equal(posts[0].songId,'a');assert(text(alert()).includes('1 song needs matching'));
+ button('Not in my Songbook').props.onClick();await settle();assert.deepEqual(posts[1],{action:'ignore',id:'solo'});assert.equal(alert(),undefined,'resolved alert disappears');
  assert.equal(posts.length,2,'no automatic mutations');
  console.log('Passed: hidden when none, automatic detection, compact collapsed alert, match/ignore, automatic disappearance.');
 }finally{Object.assign(globalThis,saved);delete globalThis.MATCH_HOOKS;rmSync(dir,{recursive:true,force:true})}
