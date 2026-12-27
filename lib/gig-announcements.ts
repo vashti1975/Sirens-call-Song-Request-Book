@@ -1,10 +1,13 @@
+import type {PopupStart} from './popup-session';
 // Server-only schedule and idempotency store. Uses the existing independent
 // Songbook show_state table; no private Tramatic data or service is required.
 const prefix='gig-announcement:';
 const toggle='gig-announcements-enabled';
 export const startWindow=15*60_000;
+type PopupConfig={band:string;crosspost:boolean};
+const popupSettings='popup-announcement-settings';
 type State='scheduled'|'working'|'sent'|'uncertain'|'failed';
-export type Gig={id:string;band:string;title:string;location:string;start:number;end:number;crosspost:boolean;songbook:string;state:State;followers?:string;messageId?:string;retryAt?:number};
+export type Gig={id:string;band:string;title:string;location:string;start:number;end:number;crosspost:boolean;songbook:string;state:State;followers?:string;messageId?:string;retryAt?:number;popupId?:string};
 type Config={token?:string;channel?:string};
 const short=(v:unknown,n:number)=>typeof v==='string'?v.trim().slice(0,n):'';
 export function configured(c:Config){return !!c.token&&/^\d{17,22}$/.test(c.channel||'')}
@@ -24,10 +27,30 @@ async function enabled(db:D1Database){return (await db.prepare('SELECT show_id F
 async function cas(db:D1Database,id:string,raw:string,next:Gig){
  return (await db.prepare('UPDATE show_state SET show_id=? WHERE id=? AND show_id=?').bind(JSON.stringify(next),id,raw).run()).meta.changes===1;
 }
+export async function readPopupSettings(db:D1Database):Promise<PopupConfig>{
+ const row=await db.prepare('SELECT show_id FROM show_state WHERE id=?').bind(popupSettings).first<Row>();
+ try{const p=JSON.parse(row?.show_id||'{}');return {band:short(p.band,100),crosspost:p.crosspost===true}}catch{return {band:'',crosspost:false}}
+}
+export async function savePopupSettings(db:D1Database,v:unknown){
+ const p=v as Partial<PopupConfig>;
+ const settings={band:short(p?.band,100),crosspost:p?.crosspost===true};
+ await db.prepare('INSERT INTO show_state(id,show_id) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id').bind(popupSettings,JSON.stringify(settings)).run();
+}
+export async function queuePopup(db:D1Database,c:Config,popup:PopupStart|null,origin:string,now=Date.now()){
+ if(!popup||!configured(c)||!await enabled(db))return;
+ const settings=await readPopupSettings(db);if(!settings.band)return;
+ const existing=(await rows(db)).map(r=>JSON.parse(r.show_id) as Gig);
+ // A scheduled performance takes precedence, including already-sent starts.
+ if(existing.some(g=>!g.popupId&&now>=g.start&&now<g.end))return;
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('popup:'+popup.id));
+ const id=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+ const g:Gig={id,popupId:popup.id,band:settings.band,title:'Pop-up performance',location:popup.location,start:now,end:now+startWindow,crosspost:settings.crosspost,songbook:new URL('/requests',origin).href,state:'scheduled'};
+ await db.prepare('INSERT OR IGNORE INTO show_state(id,show_id) VALUES(?,?)').bind(prefix+id,JSON.stringify(g)).run();
+}
 export async function readSchedule(db:D1Database,c:Config){
  const data=(await rows(db)).map(r=>JSON.parse(r.show_id) as Gig).sort((a,b)=>a.start-b.start);
  // Only public announcement fields and delivery status, no credentials.
- return {configured:configured(c),enabled:await enabled(db),gigs:data.map(({messageId,retryAt,...g})=>g)};
+ return {configured:configured(c),enabled:await enabled(db),popup:await readPopupSettings(db),gigs:data.map(({messageId,retryAt,...g})=>g)};
 }
 export async function setEnabled(db:D1Database,on:boolean){
  await db.prepare('INSERT INTO show_state(id,show_id) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id').bind(toggle,on?'on':'off').run();
@@ -47,17 +70,20 @@ export async function removeGig(db:D1Database,id:string,now=Date.now()){
  const key=prefix+id,r=await db.prepare('SELECT show_id FROM show_state WHERE id=?').bind(key).first<Row>();
  if(!r)return;
  const g=JSON.parse(r.show_id) as Gig;
+ if(g.popupId&&now<g.start+3600000)throw Error('This gig is still in its pop-up delivery window.');
  if(g.state==='working'||(g.state!=='scheduled'&&now<g.start+startWindow))throw Error('This gig has already started; wait until its delivery window ends.');
  await db.prepare('DELETE FROM show_state WHERE id=? AND show_id=?').bind(key,r.show_id).run();
 }
 async function discord(c:Config,path:string,method:string,body?:unknown){
  return fetch('https://discord.com/api/v10/channels/'+c.channel+path,{method,headers:{Authorization:'Bot '+c.token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(8000)});
 }
-export async function runGigChecks(db:D1Database,c:Config,now=Date.now()){
+export async function runGigChecks(db:D1Database,c:Config,now=Date.now(),popupId?:string){
  if(!configured(c)||!await enabled(db))return;
- for(const row of await rows(db)){
+ const all=await rows(db);
+ const activeScheduled=all.some(row=>{const g=JSON.parse(row.show_id) as Gig;return !g.popupId&&now>=g.start&&now<g.end});
+ for(const row of all){
   const g=JSON.parse(row.show_id) as Gig;
-  if(!due(g,now))continue;
+  if(!due(g,now)||g.popupId&&(g.popupId!==popupId||activeScheduled))continue;
   const working={...g,state:'working' as const};
   const raw=JSON.stringify(working);
   if(!await cas(db,row.id,row.show_id,working))continue;
