@@ -26,6 +26,10 @@ for(const bad of [{...next,title:''},{...next,accent:'red'},{...next,chibi:'java
 assert.equal((await mod.appearance.PUT(request(next))).status,200);assert.deepEqual(await (await mod.appearance.GET()).json(),next);
 const fresh=await import(join(dir,'test.mjs')+'?restart=1');assert.deepEqual(await (await fresh.appearance.GET()).json(),next,'appearance persists across restarts');
 const uploaded={...next,chibi:'data:image/png;base64,iVBORw0KGgo='};assert.equal((await mod.appearance.PUT(request(uploaded))).status,200);
+const large='data:image/png;base64,'+Buffer.alloc(300*1024).toString('base64');
+const allImages={...next,logo:large,backgroundImage:large,chibi:large};
+assert.equal((await mod.appearance.PUT(request(allImages))).status,200);
+assert.deepEqual(await (await mod.appearance.GET()).json(),allImages,'all three bounded image values survive storage');
 assert.equal((await mod.appearance.PUT(request(mod.defaultAppearance))).status,200);assert.deepEqual(await (await mod.appearance.GET()).json(),mod.defaultAppearance);
 assert.deepEqual(await mod.catalog(),[],'appearance changes never add songs');
 console.log('PASS: empty production catalog, no personal schema seeds or Site identity, generic defaults, owner/origin checks, appearance validation, image customization, persistence and reset.');

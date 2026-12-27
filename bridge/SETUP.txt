@@ -3,10 +3,10 @@ Siren's call Song Request Book
 NORMAL INSTALL
 Add this URL under /xlsettings > Experimental > Custom Plugin Repositories:
 https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
-Enable and save the repository. In /xlplugins install Siren's call Song Request Book (SongbookSync). Keep MidiBard 2 enabled on the lead bard.
+Enable and save the repository. In /xlplugins install Siren's call Song Request Book (SongbookSync). Keep MidiBard 2 enabled on the lead bard. The companion may be installed on every client; only the explicitly paired character sends updates. No Dalamud collection is needed.
 
 PAIRING
-Copy the full /songbooksync HTTPS_URL TOKEN command from your Songbook owner page. Do not share it. Use /songbooksync status to check the connection, and /songbooksync announcements off to disable chat announcements.
+Copy the full /songbooksync HTTPS_URL TOKEN command from your Songbook owner page. Paste it only while logged in on the intended lead bard. The character and home world are remembered locally; alts remain on standby across restarts. Updating from an older build requires pasting the command once to select the lead. If changing leader, rotate the key and pair on the new leader. Do not share it. Use /songbooksync status to check the connection, and /songbooksync announcements off to disable chat announcements.
 
 Full setup instructions:
 https://github.com/vashti1975/Sirens-call-Song-Request-Book/blob/main/SETUP.md

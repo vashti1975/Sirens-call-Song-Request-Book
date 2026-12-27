@@ -75,9 +75,9 @@ def prepare_release(repository):
     (output / 'SHA256SUMS.txt').write_text('\n'.join(checksums)+'\n', encoding='utf-8')
     feed = f'https://raw.githubusercontent.com/{repository}/main/community-pluginmaster.json'
     combined_feed = f'https://raw.githubusercontent.com/{repository}/main/pluginmaster.json'
-    notes = f'''Siren's call Song Request Book {version}: Live FFXIV location for pop-up performances.
+    notes = f'''Siren's call Song Request Book {version}: Community lead-bard selection and reliable pairing.
 
-The paired Companion now reports a private current FFXIV location regardless of playback or MidiBard API settings. The owner reviews it before publishing a performance. Existing playback and pairing behavior is retained.
+The paired Companion now reports a private current FFXIV location regardless of playback or MidiBard API settings. The owner reviews it before publishing a performance. The community companion now requires an explicitly paired character and home world. Other clients stay dormant even when Dalamud enables the plugin. The private Tramatic variant retains its existing behavior.
 
 Supports MidiBard2 Alpha 1.15.0.176 (tag v1.15.0.176-alpha, source commit 2601730974804fb1e643a88d3b59fcdb8ee95e1d). Alpha now owns playback in PlaybackSession.Current, reached through the active root command's registered playback command group. Discovery never executes a playback command or scans inactive plugin assemblies. Earlier Alpha instance playback and standard MidiBard 2 remain supported. Existing pairing keys, matches and announcement preferences remain valid. The songbook also handles the Alpha API's solo/ensemble load result and explains when a band ready check is pending. Listener requests stay queued for the owner; connecting, importing lengths and polling do not start music.
 
@@ -90,7 +90,7 @@ Then open /xlplugins and install ONE companion on the lead bard:
 - Siren's call Song Request Book (SongbookSync): configurable hosted songbook; /songbooksync HTTPS_URL TOKEN.
 - Siren's call Song Request Book (TramaticSync): compatible with the existing Tramatic installation and saved key; /tramaticsync status.
 
-Existing installations keep their saved pairing key and settings. Enable your chosen MidiBard plugin, update one songbook companion on the lead bard, then start a new song. Check /tramaticsync status (or /songbooksync status) for the detected playback source. No new connection key is needed for a normal plugin-only update. A later generation-bound community website upgrade or owner-key recovery requires a new pairing command; that is not part of the plugin installation.
+Existing Tramatic installations keep their saved pairing key and settings. Community users upgrading from an earlier version paste the owner pairing command once on the intended lead; use a replacement key when switching leads or recovering an owner account. Enable your chosen MidiBard plugin, update one songbook companion on the lead bard, then start a new song. Check /tramaticsync status (or /songbooksync status) for the detected playback source. The community lead selection is required on upgrade; regular restarts do not require a new pairing command. A later generation-bound community website upgrade or owner-key recovery requires a new pairing command; that is not part of the plugin installation.
 
 Built against Dalamud API 15 with .NET 10. Tests cover the current Alpha session layout and earlier Alpha instance layout, unloaded playback, standard static playback, filenames and position, starts and song changes, pause/resume, plugin reloads, announcement identity and installer packaging. The website API tests cover the current wire contract, manual playback, ensemble results, song lengths, request isolation and duplicate announcement protection. Live FFXIV playback and chat delivery still require an in-game check.
 

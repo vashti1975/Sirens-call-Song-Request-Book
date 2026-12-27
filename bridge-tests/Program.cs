@@ -48,6 +48,9 @@ if(!safe.StartsWith("/s ")||safe.Contains('\n')||safe.Contains('<')||safe.Contai
 var longCommand=SayText.Command(new string('曲',300));
 if(System.Text.Encoding.UTF8.GetByteCount(longCommand)>450)throw new Exception("Chat byte budget exceeded");
 Console.WriteLine("Passed: song-start identity, heartbeat, pause/resume, repeat playback, new songs, pairing baseline, fixed say channel, control/macro removal and UTF-8 byte limits.");
+var lead=LeadBard.Identity("Lead Bard",42);
+if(!LeadBard.Allows(lead,LeadBard.Identity("Lead Bard",42))||LeadBard.Allows(lead,LeadBard.Identity("Alt Bard",42))||LeadBard.Allows(lead,LeadBard.Identity("Lead Bard",43))||LeadBard.Allows(lead,"")||LeadBard.Allows("",lead)||LeadBard.Allows("","")||LeadBard.Identity("Lead Bard",0)!="")throw new Exception("Only the explicitly paired lead may report");
+Console.WriteLine("Passed: explicit lead character binding; alt, other home world, logout and legacy config fail closed.");
 class InternalPlayback {internal string FilePath=>"C:\\Music\\My Song.mid";internal string DisplayName=>"Other";}
 class DisplayOnly {internal string FilePath=>"";internal string DisplayName=>"Fallback song";}
 class LateTitle {internal string FilePath {get;set;}="";}

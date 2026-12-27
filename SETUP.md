@@ -45,14 +45,14 @@ This is a one-time installation on the owner's computer. The script is open sour
    https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
    ```
 
-4. Enter `/xlplugins`, search for **Siren's call Song Request Book**, and install it. Install it only on the lead bard.
+4. Enter `/xlplugins`, search for **Siren's call Song Request Book**, and install it. After the lead-selection update, it can be enabled on each client; only the explicitly paired lead bard will send updates. The previous 1.3.8 feed still requires a lead-only collection until the new version is released.
 
 ## 3. Connect your Songbook
 
 Open the owner website created in step 1.
 
 1. On your owner website, click the small MidiBard connection indicator → **Pair normal MidiBard** → **Generate key**. Click **Copy command**.
-2. Paste the complete command into game chat and press Enter once. It includes your own HTTPS website and private key. Never share this command or the key.
+2. Paste the complete command into game chat on your intended lead bard and press Enter once. The new community companion stores the character and home world locally; other characters stay on standby even after login or restart. After upgrading from an older companion, paste the owner pairing command once to select the lead. To switch lead or after a character rename or home-world transfer, generate a replacement key and pair on the new lead. It includes your own HTTPS website and private key. Never share this command or the key.
 3. Type `/songbooksync status` in game. Start one test song manually in MidiBard 2.
 4. Check the website connection indicator, **Now playing**, and duration. If the filename is ambiguous, use **Match or ignore** once. Confident matches are saved automatically; you do not need to match every song manually.
 

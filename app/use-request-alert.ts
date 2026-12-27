@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export function useRequestAlert() {
   const context = useRef<AudioContext | null>(null);
-  const pending = useRef(false);
+  const pending = useRef(0);
   const volumeRef = useRef(0.65);
   const seen = useRef<Set<string> | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -17,13 +17,14 @@ export function useRequestAlert() {
     if (!ready) return;
     setError("");
     if (!pending.current) return;
-    pending.current = false;
+    const count = pending.current;
+    pending.current = 0;
     try {
       const start = audio.currentTime + 0.02;
-      [659.25, 830.61, 987.77].forEach((frequency, index) => {
+      Array.from({length: Math.min(count, 4)}, (_, requestIndex) => requestIndex).forEach(requestIndex => [659.25, 830.61, 987.77].forEach((frequency, index) => {
         const tone = audio.createOscillator();
         const gain = audio.createGain();
-        const at = start + index * 0.18;
+        const at = start + requestIndex * 0.95 + index * 0.18;
         tone.type = "sine";
         tone.frequency.value = frequency;
         gain.gain.setValueAtTime(0, at);
@@ -32,9 +33,10 @@ export function useRequestAlert() {
         tone.connect(gain); gain.connect(audio.destination);
         tone.start(at); tone.stop(at + 0.52);
         tone.onended = () => { tone.disconnect(); gain.disconnect(); };
-      });
+      }));
+      // Keep bursts bounded, but do not lose the next distinct arrival.
     } catch {
-      pending.current = true;
+      pending.current += count;
       setError("Could not play the request sound. Click Test sound to retry.");
     }
   }, []);
@@ -42,7 +44,8 @@ export function useRequestAlert() {
   const arm = useCallback(() => {
     try {
       if (!context.current || context.current.state === "closed") {
-        const audio = new AudioContext();
+        const Audio = window.AudioContext || (window as Window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext || AudioContext;
+        const audio = new Audio();
         context.current = audio;
         audio.onstatechange = () => syncAudio(audio);
       }
@@ -63,17 +66,17 @@ export function useRequestAlert() {
 
   function observe(ids: string[]) {
     const previous = seen.current;
-    const incoming = previous !== null && ids.some(id => !previous.has(id));
+    const incoming = previous === null ? 0 : new Set(ids.filter(id => !previous.has(id))).size;
     // Baseline the first successful load; retain IDs so queue edits never replay alerts.
     if (!previous) seen.current = new Set(ids);
     else ids.forEach(id => previous.add(id));
     if (incoming) {
-      pending.current = true;
+      pending.current = Math.min(4, pending.current + incoming);
       arm();
     }
   }
 
-  function test() { pending.current = true; arm(); }
+  function test() { pending.current = Math.max(1,pending.current); arm(); }
   function changeVolume(value: number) { volumeRef.current = value; setVolume(value); }
 
   useEffect(() => {
@@ -84,11 +87,15 @@ export function useRequestAlert() {
     window.addEventListener("pointerup", unlock, true);
     window.addEventListener("keydown", unlock, true);
     window.addEventListener("focus", unlock);
+    window.addEventListener("pageshow", unlock);
+    window.document?.addEventListener("visibilitychange", unlock);
     return () => {
       window.removeEventListener("pointerdown", unlock, true);
       window.removeEventListener("pointerup", unlock, true);
       window.removeEventListener("keydown", unlock, true);
       window.removeEventListener("focus", unlock);
+      window.removeEventListener("pageshow", unlock);
+      window.document?.removeEventListener("visibilitychange", unlock);
       const audio = context.current;
       context.current = null;
       if (audio) { audio.onstatechange = null; void audio.close().catch(() => {}); }
