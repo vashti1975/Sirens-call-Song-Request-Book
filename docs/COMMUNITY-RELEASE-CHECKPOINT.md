@@ -12,8 +12,7 @@ generation/recovery implementation. Both companion source projects are 1.3.9;
 the existing installer feeds and packages have NOT been advanced.
 
 Local verification: all 35 core web/database suites, TypeScript, four installer
-packaging tests, and production web build passed. Windows companion compilation
-and actual community in-game testing remain pending. The owner previously
+packaging tests, and production web build passed. GitHub Windows build of both 1.3.9 companion variants, playback and packaging checks, and artifact creation passed (run 52031633958). Actual community in-game testing remains pending. The owner previously
 validated the separate Tramatic companion; this is not proof of the community
 binary or Mac behavior.
 
@@ -22,7 +21,9 @@ targeting community-hosting-pilot. Publishing the companion still requires a
 non-PR main-branch run; the pilot deploy workflow remains unchanged. Do not
 merge into the deploying branch during the invited test.
 
-Remaining gates: Windows CI, invited Mac/Windows/Linux testing, actual hosted
+CI exposed a missing registry base schema in the tracked source; include the schema-only SQL (no slot data or secrets) so a clean checkout can execute migrations and recovery tests.
+
+Remaining gates: clean-checkout web CI, invited Mac/Windows/Linux testing, actual hosted
 registration/Turnstile, owner recovery and hosted restore on disposable data,
 legacy listener session transition, companion-key revocation after recovery,
 measured Free-plan capacity, and explicit release approval. No private settings,
