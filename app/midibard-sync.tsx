@@ -40,7 +40,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
  const MatchPanel=quick?'section':'details';
  const matchForm=!!state?.unmatched.length?<section aria-labelledby="sync-match-title">
     <h4 id="sync-match-title">Match detected songs ({state.unmatched.length})</h4>
-    <p>Choose the correct song, or ignore solos you don’t want included. Both choices are remembered for future shows.</p>
+    <p>Playing a file that is not recognized? Link it to an existing Songbook entry if it is the same song. Otherwise choose “Not in my Songbook”. That keeps the track out of requests and announcements. You can undo either choice later.</p>
     {state.unmatched.map(e=><div className="sync-match" key={e.id}>
      <label htmlFor={'match-'+e.id}>{e.file}</label>
      <select id={'match-'+e.id} disabled={busy} value={choices[e.id]||''} onChange={event=>setChoices(previous=>({...previous,[e.id]:event.target.value}))}>
@@ -48,8 +48,8 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
       {songs.map(s=><option key={s.id} value={s.id}>{s.title} — {s.artist} ({s.set})</option>)}
      </select>
      <div className="sync-match-actions">
-      <button className="edit-button" disabled={busy||!choices[e.id]} onClick={()=>action({action:'match',id:e.id,songId:choices[e.id]})}>Save match</button>
-      <button className="edit-button" disabled={busy} onClick={()=>action({action:'ignore',id:e.id})}>Ignore this song</button>
+      <button className="edit-button" disabled={busy||!choices[e.id]} onClick={()=>action({action:'match',id:e.id,songId:choices[e.id]})}>Link to song</button>
+      <button className="edit-button" disabled={busy} onClick={()=>action({action:'ignore',id:e.id})}>Not in my Songbook</button>
      </div>
     </div>)}
    </section>:null;
@@ -73,6 +73,7 @@ export default function MidiBardSync({songs,onChange,ownerView,onOpenSetup,onAtt
     {connectionRefresh&&<p role="status" aria-live="polite">{refreshPending?lastChecked-connectionRefresh.requestedAt>20000?'Waiting for the companion. Keep MidiBard 2 and the companion enabled, then start a new song. Your key stays the same.':'Refresh requested. Waiting for the companion’s next playback update… Your key stays the same.':`Connection refreshed at ${new Date(connectionRefresh.confirmedAt!).toLocaleTimeString()}. Your existing key is still in use.`}</p>}
     {!!state?.connection?.paired&&<details className="sync-section">
      <summary>Connection key options</summary>
+     <p>Paste the pairing command on your lead bard only. The community companion remembers that character; other clients stay on standby. To switch leads, replace the key and pair the new lead.</p>
      <p>Replace the key only if it was lost, revoked, or shared. Copying a replacement into the game is required. Routine refreshes use the key already saved on your PC.</p>
      <div className="queue-actions">
       <button className="edit-button" disabled={busy} onClick={()=>action({action:'pair'})}>Replace connection key</button>

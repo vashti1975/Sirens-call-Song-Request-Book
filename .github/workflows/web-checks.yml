@@ -2,7 +2,7 @@ name: Web and database checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, community-hosting-pilot]
   push:
     branches: [main]
   workflow_dispatch:
@@ -32,3 +32,5 @@ jobs:
         run: npm run test:core
       - name: Build production web app
         run: npm run build
+      - name: Verify built community Workers on isolated local databases
+        run: node scripts/check-built-pilot.mjs

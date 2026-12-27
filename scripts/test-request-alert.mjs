@@ -27,11 +27,13 @@ normal.hook.observe(['old','new']);assert.equal(normal.tones(),3,'new request ri
 normal.hook.observe(['old','new']);normal.hook.observe([]);normal.hook.observe(['old']);assert.equal(normal.tones(),3,'no replay for known requests');
 normal.hook.test();assert.equal(normal.tones(),6,'test rings');
 normal.suspend();normal.hook.observe(['another']);assert.equal(normal.tones(),9,'new requests rearm suspended audio');
+normal.hook.observe(["another","third","fourth"]);assert.equal(normal.tones(),15,"two distinct arrivals both chime");
 normal.clean();assert.equal(normal.closed(),1);
 const blocked=harness(false);
 blocked.hook.observe(['old']);blocked.hook.observe(['old','new']);assert.equal(blocked.tones(),0,'browser blocks audio');
-blocked.allow();blocked.window.dispatchEvent(new Event('pointerup'));await wait();assert.equal(blocked.tones(),3,'ordinary interaction unlocks pending alert');
-blocked.window.dispatchEvent(new Event('keydown'));assert.equal(blocked.tones(),3,'no duplicate alert');
-blocked.hook.observe(['old','new','next']);assert.equal(blocked.tones(),6,'future requests alert automatically');
+blocked.hook.observe(['old','new','another']);
+blocked.allow();blocked.window.dispatchEvent(new Event('pointerup'));await wait();assert.equal(blocked.tones(),6,'ordinary interaction unlocks pending alert');
+blocked.window.dispatchEvent(new Event('keydown'));assert.equal(blocked.tones(),6,'no duplicate alert');
+blocked.hook.observe(['old','new','next']);assert.equal(blocked.tones(),9,'future requests alert automatically');
 blocked.clean();
 console.log('PASS: always armed, autoplay unlock, no replay of previous requests, suspend recovery and clean shutdown.');

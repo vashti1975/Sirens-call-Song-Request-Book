@@ -24,7 +24,7 @@ export async function POST(request:Request){
   z.object({action:z.literal("favorite"),songId:z.string().min(1).max(100),favorite:z.boolean()}),
   z.object({action:z.literal('sticker-book'),book:stickerBookSchema}),
   z.object({action:z.literal('move-page-stickers'),book:stickerBookSchema,sourcePlacements:placementsSchema}),
-  z.object({action:z.literal("profile"),name:z.string().trim().min(1).max(80).refine(s=>!/[\p{C}]/u.test(s)),theme:z.enum(listenerThemes),featured:z.array(z.string().max(100)).max(1000)}),
+  z.object({action:z.literal("profile"),name:z.string().trim().min(1).max(80).refine(s=>!/[\p{C}]/u.test(s)),theme:z.enum(listenerThemes),featured:z.array(z.string().max(100)).max(1000).optional()}),
   z.object({action:z.literal("stickers"),placements:z.array(z.object({id:z.string().min(1).max(100),anchor:z.enum(stickerAnchors),x:z.number().finite().min(0).max(1),y:z.number().finite().min(0).max(1)})).max(1000)})
  ]).safeParse(raw);
  if(!parsed.success)return Response.json({error:"Check your profile or book names, backgrounds and sticker positions."},{status:400,headers:privateHeaders});
@@ -64,9 +64,10 @@ export async function POST(request:Request){
     const write=revision===0
      ?env.DB!.prepare('INSERT OR IGNORE INTO listener_sticker_books(user_id,title,pages,revision,updated_at) SELECT ?,?,?,1,? WHERE '+guard).bind(user.userId,title,encoded,now,user.userId,raw!.featured,raw!.placements)
      :env.DB!.prepare('UPDATE listener_sticker_books SET title=?,pages=?,revision=revision+1,updated_at=? WHERE user_id=? AND revision=? AND '+guard).bind(title,encoded,now,user.userId,revision,user.userId,raw!.featured,raw!.placements);
-    // Both writes share one D1 transaction. Revision and exact-layout guards
-    // prevent a stale tab from clearing decorations that were just changed.
-    const moved=await env.DB!.batch([write,env.DB!.prepare("UPDATE listener_profiles SET featured='[]',placements='[]',updated_at=? WHERE user_id=? AND featured=? AND placements=? AND EXISTS(SELECT 1 FROM listener_sticker_books WHERE user_id=? AND revision=? AND title=? AND pages=?)").bind(now,user.userId,raw!.featured,raw!.placements,user.userId,revision+1,title,encoded)]);
+    // changes() refers to the immediately preceding book write in this D1 batch.
+    // A competing save can have identical contents at revision + 1. Only this
+    // transfer's successful write may clear the source decorations.
+    const moved=await env.DB!.batch([write,env.DB!.prepare("UPDATE listener_profiles SET featured='[]',placements='[]',updated_at=? WHERE changes()=1 AND user_id=? AND featured=? AND placements=? AND EXISTS(SELECT 1 FROM listener_sticker_books WHERE user_id=? AND revision=? AND title=? AND pages=?)").bind(now,user.userId,raw!.featured,raw!.placements,user.userId,revision+1,title,encoded)]);
     if(moved.some(result=>result.meta.changes!==1))return Response.json({error:'Your book or page changed in another tab. Cancel editing and try again; your stickers stay collected.'},{status:409,headers:privateHeaders});
     return Response.json(await listenerData(),{headers:privateHeaders});
    }
@@ -77,13 +78,15 @@ export async function POST(request:Request){
   }else{
    const own=await listenerData();
    const allowed=new Set(own.awards.map(a=>a.id));
-   const ids=body.action==='stickers'?body.placements.map(p=>p.id):body.featured;
+   // Older clients also submit a snapshot of the shelf with a style change.
+   // Keep validating it, but only explicit sticker actions can change the layout.
+   const ids=body.action==='stickers'?body.placements.map(p=>p.id):body.featured??[];
    if(ids.includes('music-notes'))return Response.json({error:"Music notes are a fixed reward balance and cannot be placed as a sticker."},{status:400,headers:privateHeaders});
    if(ids.some(id=>!allowed.has(id)))return Response.json({error:"Only awards you have earned can be placed on your page."},{status:400,headers:privateHeaders});
    if(body.action==='stickers'){
     if(new Set(ids).size!==ids.length)return Response.json({error:"Place each sticker once on your page."},{status:400,headers:privateHeaders});
     await env.DB!.prepare("UPDATE listener_profiles SET featured=?,placements=?,updated_at=? WHERE user_id=?").bind(JSON.stringify(ids),JSON.stringify(body.placements),now,user.userId).run();
-   }else await env.DB!.prepare("UPDATE listener_profiles SET name=?,theme=?,featured=?,updated_at=? WHERE user_id=?").bind(body.name,body.theme,JSON.stringify([...new Set(body.featured)]),now,user.userId).run();
+   }else await env.DB!.prepare("UPDATE listener_profiles SET name=?,theme=?,updated_at=? WHERE user_id=?").bind(body.name,body.theme,now,user.userId).run();
   }
  }
  return Response.json(await listenerData(),{headers:privateHeaders});

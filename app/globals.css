@@ -844,3 +844,14 @@ body{background-color:var(--page);color:var(--text)}
 .playback-progress{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap}
 .playback-progress progress{flex:1;min-width:5rem;max-width:16rem;height:.45rem;accent-color:#78cdd4}
 .playback-progress small{font-variant-numeric:tabular-nums}
+
+
+/* Listener preferences are scoped to that listener; band colors remain the guest default. */
+.listener-page[data-theme=ocean]{--accent:#8ee1d9;--page:#13282c;--panel:#20383d;--text:#e5f7f4;--muted:#afd2d0;--border:#477578}
+.listener-page[data-theme=amethyst]{--accent:#dab5f1;--page:#261c35;--panel:#382846;--text:#f4eafc;--muted:#cfb9df;--border:#79558e}
+.listener-page[data-theme=ember]{--accent:#f7b0bb;--page:#301c29;--panel:#482637;--text:#ffedf0;--muted:#ddbdc8;--border:#945565}
+.listener-page:is([data-theme=ocean],[data-theme=amethyst],[data-theme=ember]){--personal-accent:var(--accent);--personal-border:var(--border);--personal-surface:var(--panel);--personal-glow:var(--page);background:var(--page)}
+.listener-page .theme-choice.theme-ocean{background:#20383d;border-color:#477578;color:#e5f7f4}
+.listener-page .theme-choice.theme-amethyst{background:#382846;border-color:#79558e;color:#f4eafc}
+.listener-page .theme-choice.theme-ember{background:#482637;border-color:#945565;color:#ffedf0}
+input:not([type=range]),textarea,[contenteditable=true]{user-select:text;-webkit-user-select:text}

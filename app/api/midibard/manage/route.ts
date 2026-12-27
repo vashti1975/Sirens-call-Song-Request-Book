@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { syncTables,hashToken,fileKey,recordPlay,matchSong,automaticMatchStatement,connectionRefreshState } from '../../../../lib/midibard';
+import {companionScopeRequired,isCurrentCompanionHash} from '../../../../lib/companion-scope';
 import { catalog } from '../../../../lib/catalog';
 import { matchCurrentPlayback } from '../../../../lib/playback';
 import { currentShow,songKey } from '../../../../lib/show';
@@ -47,8 +48,9 @@ export async function GET(){
  const matches=aliases.filter(a=>!ignoredKeys.has(a.fileKey)).map(a=>({...a,file:files.find(e=>fileKey(e.file)===a.fileKey)?.file||a.fileKey}));
  const matchedKeys=new Set(matches.flatMap(a=>{const song=songs.find(s=>s.id===a.songId);return song?[songKey(song)]:[];}));
  const matchedSongCount=songs.filter(s=>matchedKeys.has(songKey(s))).length;
- const connection=await env.DB!.prepare("SELECT token_hash IS NOT NULL AS paired,last_seen AS lastSeen,last_file AS lastFile,last_match AS lastMatch FROM midibard_connection WHERE id='owner'").first<{paired:number;lastSeen:number|null;lastFile:string|null;lastMatch:string|null}>();
- return Response.json({connection:connection?{...connection,lastIgnored:!!connection.lastFile&&ignoredKeys.has(fileKey(connection.lastFile)),refresh:await connectionRefreshState()}:null,unmatched,matches,ignored,matchedSongCount},{headers});
+ const connection=await env.DB!.prepare("SELECT token_hash AS tokenHash,last_seen AS lastSeen,last_file AS lastFile,last_match AS lastMatch FROM midibard_connection WHERE id='owner'").first<{tokenHash:string|null;lastSeen:number|null;lastFile:string|null;lastMatch:string|null}>();
+ const paired=isCurrentCompanionHash(connection?.tokenHash);
+ return Response.json({connection:connection?{paired:paired?1:0,lastSeen:paired?connection.lastSeen:null,lastFile:paired?connection.lastFile:null,lastMatch:paired?connection.lastMatch:null,lastIgnored:paired&&!!connection.lastFile&&ignoredKeys.has(fileKey(connection.lastFile)),refresh:paired?await connectionRefreshState():null}:null,unmatched,matches,ignored,matchedSongCount},{headers});
 }
 export async function POST(request:Request){
  if(!await isOwner()||!sameOrigin(request))return Response.json({error:'Owner required'},{status:403,headers});
@@ -59,12 +61,13 @@ export async function POST(request:Request){
   await env.DB!.batch([
    env.DB!.prepare("INSERT INTO midibard_connection (id,token_hash) VALUES ('owner',?) ON CONFLICT(id) DO UPDATE SET token_hash=excluded.token_hash,last_seen=NULL,last_file=NULL,last_match=NULL").bind(await hashToken(token)),
    env.DB!.prepare("DELETE FROM midibard_connection_refresh WHERE id='owner'"),
+   ...(companionScopeRequired()?[env.DB!.prepare("DELETE FROM midibard_companion_health WHERE id='owner'"),env.DB!.prepare("UPDATE midibard_playback SET playing=0,updated_at=0 WHERE id='owner' AND NOT EXISTS (SELECT 1 FROM midibard_api_playback WHERE id='owner' AND active=1)")]:[]),
   ]);
   return Response.json({token},{headers});
  }
  if(z.object({action:z.literal('refresh')}).safeParse(raw).success){
   const connection=await env.DB!.prepare("SELECT token_hash AS tokenHash FROM midibard_connection WHERE id='owner'").first<{tokenHash:string|null}>();
-  if(!connection?.tokenHash)return Response.json({error:'Connect SongbookSync with a key first.'},{status:409,headers});
+  if(!isCurrentCompanionHash(connection?.tokenHash))return Response.json({error:'Connect SongbookSync with a new key first.'},{status:409,headers});
   const previous=await connectionRefreshState();
   const requestedAt=Math.max(Date.now(),(previous?.requestedAt||0)+1);
   await env.DB!.batch([

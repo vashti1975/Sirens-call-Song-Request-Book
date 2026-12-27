@@ -14,6 +14,7 @@ export async function verifyBackup(value:BackupEnvelope){
  if(snapshot.tables.some(table=>!validName(table.name)||!Array.isArray(table.rows)||table.rows.length>50000)||new Set(snapshot.tables.map(table=>table.name)).size!==snapshot.tables.length)throw Error('Invalid backup tables.');
  return {createdAt:snapshot.createdAt,tables:snapshot.tables.length,rows:snapshot.tables.reduce((n,table)=>n+table.rows.length,0),sha256:value.sha256};
 }
+export function backupStorageConfigured(){return Boolean(env.BUCKET);}
 function bucket(){if(!env.BUCKET)throw Error('Backup storage is not configured.');return env.BUCKET;}
 export function validBackupKey(key:string){return /^songbook-backups\/(daily\/\d{4}-\d{2}-\d{2}|manual\/[\dTZ.:-]+-[a-f0-9-]{36})\.json$/.test(key);}
 export async function readBackup(key:string){
@@ -27,9 +28,8 @@ export async function listBackups(){
  const objects=await Promise.all(list.objects.map(object=>bucket().head(object.key)));
  return objects.filter((object):object is R2Object=>!!object).filter(object=>validBackupKey(object.key)).map(object=>({key:object.key,createdAt:object.customMetadata?.createdAt??object.uploaded.toISOString(),bytes:object.size,rows:Number(object.customMetadata?.rows??0),sha256:object.customMetadata?.sha256??''})).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 }
-export async function createBackup(daily=false){
- const now=new Date().toISOString(),key=backupPrefix+(daily?'daily/'+now.slice(0,10):'manual/'+now+'-'+crypto.randomUUID())+'.json';
- if(daily&&await bucket().head(key))return {key,...await readBackup(key),text:undefined};
+export async function createPortableBackup(){
+ const now=new Date().toISOString();
  const {results:schema}=await env.DB!.prepare("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE type IN ('table','index','trigger') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name!='d1_migrations' ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END,name").all<BackupSnapshot['schema'][number]>();
  const tables=schema.filter(row=>row.type==='table'&&validName(row.name));
  if(!tables.length||tables.length>100)throw Error('Unexpected backup table count.');
@@ -39,8 +39,13 @@ export async function createBackup(daily=false){
  const snapshot:BackupSnapshot={format:'songbook-backup',version:1,createdAt:now,builtInSongs,schema:schema.filter(row=>tables.some(table=>table.name===row.tbl_name)),tables:tables.map((table,i)=>({name:table.name,rows:records[i].results}))};
  const payload=JSON.stringify(snapshot),sha256=await digest(payload),text=JSON.stringify({payload,sha256});
  if(new TextEncoder().encode(text).length>maximumBytes)throw Error('Backup exceeded 20 MB. No existing backup was removed.');
- const rows=snapshot.tables.reduce((n,table)=>n+table.rows.length,0);
- await bucket().put(key,text,{httpMetadata:{contentType:'application/json'},customMetadata:{createdAt:now,sha256,rows:String(rows)}});
+ return {text,...await verifyBackup({payload,sha256})};
+}
+export async function createBackup(daily=false){
+ const now=new Date().toISOString(),key=backupPrefix+(daily?'daily/'+now.slice(0,10):'manual/'+now+'-'+crypto.randomUUID())+'.json';
+ if(daily&&await bucket().head(key))return {key,...await readBackup(key),text:undefined};
+ const {text,createdAt,sha256,rows}=await createPortableBackup();
+ await bucket().put(key,text,{httpMetadata:{contentType:'application/json'},customMetadata:{createdAt,sha256,rows:String(rows)}});
  const verified=await readBackup(key);
  // Prune only after a complete snapshot has been stored and read back.
  const existing=await listBackups();

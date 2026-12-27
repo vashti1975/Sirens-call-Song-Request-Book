@@ -97,6 +97,8 @@ export async function PATCH(request: Request) {
  const found=await env.DB!.prepare("SELECT id,song_id AS songId,created_at AS createdAt,played_at AS playedAt FROM listener_requests WHERE id=? AND show_id=?").bind(parsed.data.id,showId).first<{id:string;songId:string;createdAt:number;playedAt:number|null}>();
  if(!found)return Response.json({error:"Request not found"},{status:404,headers:privateHeaders});
  if(!(await catalog()).some(s=>s.id===found.songId))return Response.json({error:"This song has been removed."},{status:404,headers:privateHeaders});
+ // Retrying an earlier completion must not cover a later request for a replay.
+ if(!parsed.data.undo && found.playedAt!==null)return Response.json({ok:true},{headers:privateHeaders});
  const completedAt=Date.now();
  const extra=[];
  if(parsed.data.undo)extra.push(env.DB!.prepare('DELETE FROM show_manual_plays WHERE id=?').bind('request:'+parsed.data.id));
@@ -108,7 +110,10 @@ export async function PATCH(request: Request) {
  }
  await env.DB!.batch([
   ...(!parsed.data.undo?[noteAwardStatement("id=? AND show_id=?",[parsed.data.id,showId],completedAt)]:[]),
-  env.DB!.prepare("UPDATE listener_requests SET played_at=? WHERE id=?").bind(parsed.data.undo?null:completedAt,parsed.data.id),...extra
+  parsed.data.undo
+    ? env.DB!.prepare("UPDATE listener_requests SET played_at=NULL WHERE id=? AND show_id=?").bind(found.id,showId)
+    : env.DB!.prepare("UPDATE listener_requests SET played_at=? WHERE id=? AND show_id=? AND played_at IS NULL").bind(completedAt,found.id,showId),
+  ...extra
  ]);
  return Response.json({ok:true},{headers:privateHeaders});
 }

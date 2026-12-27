@@ -1,12 +1,16 @@
 import {isOwner,sameOrigin,privateHeaders} from '../../../lib/owner';
-import {backupWriterAuthorized,createBackup,listBackups,readBackup} from '../../../lib/backups';
+import {backupWriterAuthorized,createBackup,listBackups,readBackup,createPortableBackup,backupStorageConfigured} from '../../../lib/backups';
 export const dynamic='force-dynamic';
 export async function GET(request:Request){
  if(!await isOwner())return Response.json({error:'Owner access required'},{status:403,headers:privateHeaders});
- const key=new URL(request.url).searchParams.get('download');
+ const params=new URL(request.url).searchParams,key=params.get('download');
  try{
+  if(params.get('export')==='1'){
+   const backup=await createPortableBackup();
+   return new Response(backup.text,{headers:{...privateHeaders,'Content-Type':'application/json','Content-Disposition':'attachment; filename="songbook-backup-'+backup.createdAt.slice(0,10)+'.json"'}});
+  }
   if(key){const backup=await readBackup(key);return new Response(backup.text,{headers:{...privateHeaders,'Content-Type':'application/json','Content-Disposition':'attachment; filename="songbook-backup-'+backup.createdAt.slice(0,10)+'.json"'}});}
-  return Response.json({backups:await listBackups(),retention:{daily:14,manual:5}},{headers:privateHeaders});
+  return Response.json({backups:backupStorageConfigured()?await listBackups():[],storageConfigured:backupStorageConfigured(),retention:{daily:14,manual:5}},{headers:privateHeaders});
  }catch{return Response.json({error:'Backups could not be read. Check backup storage or try again.'},{status:503,headers:privateHeaders});}
 }
 export async function POST(request:Request){

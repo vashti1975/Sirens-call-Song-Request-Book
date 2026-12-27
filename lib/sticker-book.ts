@@ -42,7 +42,12 @@ export function transferPageStickers(book:StickerBook,ids:string[],targetId:stri
  }else{
   const name=pageName.trim();if(!name||name.length>80||/[\p{C}]/u.test(name))throw Error('Give the new page a name of up to 80 characters.');
   const added:BookPage[]=[];
-  for(let index=0;index<unique.length;index+=64)added.push({id:crypto.randomUUID(),name:index?`${name.slice(0,75)} ${added.length+1}`:name,background:'moonlight',stickers:arrange(unique.slice(index,index+64))});
+  for(let index=0;index<unique.length;index+=64){
+   const suffix=index?' '+(added.length+1):'';
+   // The schema counts UTF-16 units. Do not leave half a character at the cut.
+   const prefix=name.slice(0,80-suffix.length).replace(/[\uD800-\uDBFF]$/,'').trimEnd();
+   added.push({id:crypto.randomUUID(),name:prefix+suffix,background:'moonlight',stickers:arrange(unique.slice(index,index+64))});
+  }
   if(pages.length+added.length>maxBookPages)throw Error('Your book is full. Choose an existing page with room for these stickers.');
   pages=[...pages,...added];
  }

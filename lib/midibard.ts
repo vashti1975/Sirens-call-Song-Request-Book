@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import {scopeCompanionHash} from './companion-scope';
 import { catalog } from './catalog';
 import { currentShow, songKey } from './show';
 import type { Song } from './songs';
@@ -25,12 +26,13 @@ export async function fileIsIgnored(file:string){
 export async function matchWasReset(file:string){
  return !!await env.DB!.prepare('SELECT file_key FROM midibard_match_resets WHERE file_key=?').bind(fileKey(file)).first();
 }
-export async function hashToken(token:string){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(n=>n.toString(16).padStart(2,'0')).join('');}
+export async function hashToken(token:string){return scopeCompanionHash(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(n=>n.toString(16).padStart(2,'0')).join(''));}
 export async function authorized(request:Request){
- const token=request.headers.get('authorization')?.replace(/^Bearer /,'')||'';
+ const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]||'';
  if(!/^[a-f0-9]{64}$/.test(token))return false;
+ let hash:string;try{hash=await hashToken(token)}catch{return false}
  await syncTables();
- return !!await env.DB!.prepare("SELECT id FROM midibard_connection WHERE id='owner' AND token_hash=?").bind(await hashToken(token)).first();
+ return !!await env.DB!.prepare("SELECT id FROM midibard_connection WHERE id='owner' AND token_hash=?").bind(hash).first();
 }
 // Saved aliases keep the original fileKey; automatic matching strips only known
 // filename decorations, then requires an exact title/source identity.

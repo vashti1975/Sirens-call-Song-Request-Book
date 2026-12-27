@@ -38,23 +38,18 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
   const requestAlert = useRequestAlert();
   const [ownerView,setOwnerView]=useState<"live"|"songs"|"setup"|"comments">("live");
   const toolsRef=useRef<HTMLElement>(null);
-  function openTools(view:"songs"|"setup"|"comments"){setOwnerView(view);}
-  function closeTools(){setOwnerView("live");setBrowseAll(false);}
-  const [queueVisible,setQueueVisible]=useState(true);
+  function openTools(view:"songs"|"setup"|"comments"){
+    if(view==="songs"){requestAnimationFrame(()=>{document.getElementById("song-library")?.scrollIntoView({block:"nearest"});searchRef.current?.focus();});return;}
+    setOwnerView(view);
+  }
+  function closeTools(){setOwnerView("live");}
   function toggleTools(view:"songs"|"setup"|"comments"){
+    if(view==="songs"){openTools(view);return;}
     if(ownerView===view){closeTools();return;}
     openTools(view);
-    requestAnimationFrame(()=>{
-      if(view==="songs")searchRef.current?.focus();
-      else toolsRef.current?.scrollIntoView({block:"nearest"});
-    });
+    requestAnimationFrame(()=>toolsRef.current?.scrollIntoView({block:"nearest"}));
   }
-  function toggleRequestPanel(){
-    if(ownerView!=="live"){closeTools();setQueueVisible(true);}
-    else if(queueVisible){setQueueVisible(false);return;}
-    else setQueueVisible(true);
-    requestAnimationFrame(()=>document.getElementById("request-queue")?.scrollIntoView({block:"nearest"}));
-  }
+  function toggleRequestPanel(){document.getElementById("request-queue")?.scrollIntoView({block:"nearest"});}
   const [feedbackCount,setFeedbackCount]=useState(0);
   const [connectionStatus,setConnectionStatus]=useState<ConnectionStatus|null>(null),[connectionStale,setConnectionStale]=useState(false);
   const [songs, setSongs] = useState<Song[]>([]);
@@ -199,7 +194,6 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
 
   const [query, setQuery] = useState("");
   const [libraryPage,setLibraryPage]=useState(1);
-  const [browseAll,setBrowseAll]=useState(false);
   const [requestPage,setRequestPage]=useState(1);
   const [set, setSet] = useState("All");
   const [artist, setArtist] = useState("All");
@@ -237,7 +231,7 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
   const current = songs.find(song => song.id === currentId);
   const currentIndex = visible.findIndex(song => song.id === currentId);
   const filtered = !!query.trim() || set !== "All" || artist !== "All" || favoritesOnly || showFilter !== "all";
-  const showLibraryResults = filtered || browseAll;
+  const showLibraryResults = true;
 
   useEffect(() => {
     try {
@@ -255,7 +249,7 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable;
-      if (event.metaKey || event.ctrlKey || event.altKey || helpRef.current?.open) return;
+      if (typing || event.metaKey || event.ctrlKey || event.altKey || helpRef.current?.open) return;
       if (event.key === "/" && !typing) { event.preventDefault(); openTools("songs"); requestAnimationFrame(()=>searchRef.current?.focus()); }
       if (event.key === "Escape") { setQuery(""); searchRef.current?.blur(); }
       if (!typing && currentIndex >= 0 && event.key === "ArrowRight" && currentIndex < visible.length - 1) { event.preventDefault(); setCurrentId(visible[currentIndex + 1].id); }
@@ -264,7 +258,7 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [currentIndex, visible]);
-  function reset() { setBrowseAll(false); setQuery(""); setSet("All"); setArtist("All"); setFavoritesOnly(false); setShowFilter("all"); }
+  function reset() { setQuery(""); setSet("All"); setArtist("All"); setFavoritesOnly(false); setShowFilter("all"); }
   function toggleFavorite(song: Song) { setFavorites(previous => previous.includes(song.id) ? previous.filter(id => id !== song.id) : [...previous, song.id]); }
   function columnSort(field: SortField) { if (sort === field) setDirection(value => value === "asc" ? "desc" : "asc"); else { setSort(field); setDirection("asc"); } }
   function sortIcon(field: SortField) { return sort === field ? direction === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} /> : <ArrowUpDown size={13} />; }
@@ -274,7 +268,7 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
   return <div className={`songbook owner-dashboard ${current ? "has-current" : ""}`}>
     <button className="skip-link" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>Skip to songs</button>
     <div className="main-shell">
-      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><button className="edit-button" type="button" aria-expanded={queueVisible} aria-controls="request-queue" onClick={toggleRequestPanel}><Inbox size={16}/> Requests{queue.length>0&&<b aria-label={`${queue.length} waiting`}>{queue.length}</b>}</button><button className="edit-button" type="button" aria-expanded={ownerView==="songs"} aria-controls="owner-panel-songs" onClick={()=>toggleTools("songs")}><ListMusic size={16}/> Songs</button><button className="edit-button" type="button" aria-expanded={ownerView==="setup"} aria-controls="owner-panel-setup" onClick={()=>toggleTools("setup")}><Settings2 size={16}/> Maintenance</button><button className="edit-button" type="button" aria-expanded={ownerView==="comments"} aria-controls="owner-panel-comments" onClick={()=>toggleTools("comments")}><MessageSquare size={16}/> Comments{feedbackCount>0&&<b>{feedbackCount}</b>}</button>{passportOwnerUrl&&<a className="request-link owner-passport-link" href={passportOwnerUrl} target="_blank" rel="noopener noreferrer"><Ticket size={16} aria-hidden="true"/> Concert Passport</a>}<a className="request-link" href="/requests" target="_blank" rel="noreferrer"><Globe size={17} aria-hidden="true"/> Listener page</a></div></header>
+      <header className="topbar owner-topbar"><div className="owner-brand"><SongbookBrand/></div><div className="topbar-actions"><button className="edit-button" type="button" aria-controls="request-queue" onClick={toggleRequestPanel}><Inbox size={16}/> Requests{queue.length>0&&<b aria-label={`${queue.length} waiting`}>{queue.length}</b>}</button><button className="edit-button" type="button" aria-controls="owner-panel-songs" onClick={()=>toggleTools("songs")}><ListMusic size={16}/> Songs</button><button className="edit-button" type="button" aria-expanded={ownerView==="setup"} aria-controls="owner-panel-setup" onClick={()=>toggleTools("setup")}><Settings2 size={16}/> Maintenance</button><button className="edit-button" type="button" aria-expanded={ownerView==="comments"} aria-controls="owner-panel-comments" onClick={()=>toggleTools("comments")}><MessageSquare size={16}/> Comments{feedbackCount>0&&<b>{feedbackCount}</b>}</button>{passportOwnerUrl&&<a className="request-link owner-passport-link" href={passportOwnerUrl} target="_blank" rel="noopener noreferrer"><Ticket size={16} aria-hidden="true"/> Concert Passport</a>}<a className="request-link" href="/requests" target="_blank" rel="noreferrer"><Globe size={17} aria-hidden="true"/> Listener page</a></div></header>
       <main id="owner-workspace">
         <h1 className="sr-only">Owner songbook</h1>
         {queueError&&<p className="feedback" role="alert">{queueError} <button onClick={refreshCatalog}>Try again</button></p>}
@@ -283,9 +277,9 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
         <section className="owner-compact-card owner-now-strip"><h2>Now playing</h2><div className="owner-now-track"><p className="owner-playing-title" role="status">{connectionStale?"Playback status unavailable":!queueLoaded?"Checking…":nowPlaying?nowPlaying.title:connectionStatus?.state!=="working"?"Waiting for playback connection":"No matched song playing"}</p>{nowPlaying&&<p className="owner-secondary">{nowPlaying.artist}</p>}{nowPlaying&&<PlaybackProgress status={statuses[nowPlaying.id]}/>}</div><MidiBardSync songs={songs} onChange={refreshCatalog} connectionStatus={connectionStatus} connectionStale={connectionStale}/></section>
         <aside className="owner-live-side" aria-label="Show controls">
 
-          <section className="owner-compact-card owner-show-card"><details className="owner-show-options"><summary>Show controls</summary><div className="compact-set-controls" role="group" aria-label="Music set availability">{musicSections.map(holiday=><button type="button" className="edit-button" role="switch" aria-checked={holidayState?.[holiday]===true} disabled={!holidayState||holidayBusy||queueBusy} key={holiday} onClick={()=>toggleHoliday(holiday)}>{holiday}: {holidayState?holidayState[holiday]?"On":"Off":"…"}</button>)}</div>{holidayError&&<p role="alert">{holidayError}</p>}          <div className="queue-show-controls" role="group" aria-label="Show controls">
+          <section className="owner-compact-card owner-show-card"><div className="owner-show-options"><h3>Show controls</h3><div className="compact-set-controls" role="group" aria-label="Music set availability">{musicSections.map(holiday=><button type="button" className="edit-button" role="switch" aria-checked={holidayState?.[holiday]===true} disabled={!holidayState||holidayBusy||queueBusy} key={holiday} onClick={()=>toggleHoliday(holiday)}>{holiday}: {holidayState?holidayState[holiday]?"On":"Off":"…"}</button>)}</div>{holidayError&&<p role="alert">{holidayError}</p>}          <div className="queue-show-controls" role="group" aria-label="Show controls">
             <button type="button" className="edit-button" role="switch" aria-label="Limit show to one hour" aria-checked={showBudget?.enabled===true} disabled={!showBudget||queueBusy} onClick={toggleHourLimit}><Clock3 size={14}/>1-hour limit: {showBudget?.enabled?"On":"Off"}</button>
-            <button type="button" className="edit-button" role="switch" aria-label="Include requester names in say announcements" aria-checked={includeRequesterNames===true} disabled={includeRequesterNames===null||nameSettingBusy||queueBusy} onClick={toggleRequesterNames}><Mic size={17} aria-hidden="true"/> Names in /s: {nameSettingBusy?"Saving…":includeRequesterNames===null?"Loading…":includeRequesterNames?"On":"Off"}</button>
+            <button type="button" className="edit-button" role="switch" aria-label="Include requester names in say announcements" aria-checked={includeRequesterNames===true} disabled={includeRequesterNames===null||nameSettingBusy||queueBusy} onClick={toggleRequesterNames}><Mic size={17} aria-hidden="true"/> Requester names in chat: {nameSettingBusy?"Saving…":includeRequesterNames===null?"Loading…":includeRequesterNames?"On":"Off"}</button>
             <button type="button" className="edit-button" disabled={queueBusy} onClick={()=>setResetShow(true)}><RotateCcw size={17} aria-hidden="true"/> Clear show…</button>
           </div>
           {showBudget&&<SongTimings known={showBudget.knownSongs} total={songs.length} onChange={refreshCatalog}/>}
@@ -296,10 +290,10 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
             <label>Alert volume <input type="range" aria-label="Request alert volume" min="0.1" max="1" step="0.05" value={requestAlert.volume} onChange={event=>requestAlert.changeVolume(Number(event.target.value))}/></label>
           </div>
           {requestAlert.error&&<p role="alert">{requestAlert.error}</p>}
-</details><OwnerPlayingLocation/></details></section>
+</details><OwnerPlayingLocation/></div></section>
           <section className="owner-compact-card owner-statistics"><details><summary className="owner-stat-summary"><strong>Request statistics</strong><span>{queueLoaded?totalRequests:"—"} lifetime · {songs.length} songs</span></summary><h3 className="owner-next-label">Most requested</h3>{popular.length?<ol>{popular.map(({song,count})=><li key={song.id}><button type="button" onClick={()=>{setQuery(song.title);setSet("All");setArtist("All");setFavoritesOnly(false);setShowFilter("all");setLibraryPage(1);openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>{song.title}<small>{song.artist}</small></button><strong>{count}</strong></li>)}</ol>:<p className="owner-secondary">{queueLoaded?"No requests recorded yet.":"Loading totals…"}</p>}<button className="edit-button" type="button" onClick={()=>{openTools("songs");requestAnimationFrame(()=>searchRef.current?.focus());}}>Browse songs</button></details></section>
         </aside>
-        <section id="request-queue" hidden={!queueVisible} className={`request-queue ${queue.length?"has-requests":"empty-requests"}`} aria-labelledby="queue-title">
+        <section id="request-queue" className={`request-queue ${queue.length?"has-requests":"empty-requests"}`} aria-labelledby="queue-title">
           <div className="queue-heading"><div><h2 id="queue-title"><Inbox size={23} aria-hidden="true"/> Requests <span>{queue.length}</span></h2><p>{queue.length?(queueUpdated?`Updated ${queueUpdated}`:"Oldest first"):queueLoaded?"No requests waiting":"Loading requests…"}</p></div><div className="queue-actions"><div className="owner-request-controls" role="group" aria-label="Request settings">
           <div className={`request-gate ${requestsOpen===false?"is-closed":"is-open"}`} title="Open or close incoming song requests. Waiting requests stay in your list.">
             <div role="status" aria-live="polite"><strong>{requestsOpen===false?<LockKeyhole size={15} aria-hidden="true"/>:<UnlockKeyhole size={15} aria-hidden="true"/>}{requestsOpen===null?"Requests…":requestsOpen?"Requests open":"Requests closed"}</strong></div>
@@ -312,19 +306,19 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
                     {queue.length>0?<><h3 className="owner-next-label">Up next · oldest request</h3><ol className="queue-list first-request" aria-label="Next request">{renderRequest(queue[0],0)}</ol>{remainingRequests.length>0&&<ol className="queue-list remaining-requests" start={2+(actualRequestPage-1)*6}>{remainingRequests.map((entry,index)=>renderRequest(entry,1+(actualRequestPage-1)*6+index))}</ol>}{requestPageCount>1&&<div className="owner-page-controls" aria-label="Request pages"><button className="edit-button" disabled={actualRequestPage===1} onClick={()=>setRequestPage(actualRequestPage-1)}>Previous</button><span>More requests · {actualRequestPage} / {requestPageCount}</span><button className="edit-button" disabled={actualRequestPage===requestPageCount} onClick={()=>setRequestPage(actualRequestPage+1)}>Next</button></div>}</>:null}
         </section>
         </div>
-        <section ref={toolsRef} className={`owner-tools-popover tools-${ownerView} ${ownerView==="songs"&&showLibraryResults?"has-library-results":""}`} aria-label="Owner tools" hidden={ownerView==="live"}>
-          <div className="owner-tools-title"><strong>{ownerView==="songs"?"Find a song":ownerView==="setup"?"Maintenance":"Comments"}</strong><button className="edit-button" type="button" onClick={()=>{closeTools();document.getElementById("owner-workspace")?.scrollIntoView({block:"start"});}}><X size={15} aria-hidden="true"/> Close</button></div>
+        <section ref={toolsRef} className="owner-tools-popover tools-songs has-library-results" aria-label="Owner tools">
+          {(ownerView==="setup"||ownerView==="comments")&&<div className="owner-tools-title"><strong>{ownerView==="setup"?"Maintenance":"Comments"}</strong><button className="edit-button" type="button" onClick={()=>{closeTools();document.getElementById("owner-workspace")?.scrollIntoView({block:"start"});}}><X size={15} aria-hidden="true"/> Close</button></div>}
         <section id="owner-panel-setup" className="owner-panel owner-settings" aria-label="Show settings" hidden={ownerView!=="setup"}>
           <OwnerAppearance/>
           <OwnerRewards/><BackupControls/><details className="owner-maintenance"><summary>Request totals <span>{queueLoaded?totalRequests:"—"} lifetime</span></summary><div><p>Reset lifetime request counts for every song. You’ll review a confirmation before anything changes.</p><button type="button" className="edit-button" disabled={queueBusy||!queueLoaded} onClick={()=>{totalsResetOperation.current=crypto.randomUUID();setTotalsResetError("");setConfirmTotalsReset(true);}}>Reset request totals</button><p className="owner-muted">Your private lifetime request total: <strong>{totalRequests}</strong></p></div></details>
         </section>
         <section id="owner-panel-comments" className="owner-panel" aria-label="Listener comments" hidden={ownerView!=="comments"}><OwnerFeedback onCountChange={setFeedbackCount}/></section>
-        <section id="owner-panel-songs" className="owner-panel" aria-label="Song library" hidden={ownerView!=="songs"}>
+        <section id="owner-panel-songs" className="owner-panel" aria-label="Song library">
         <section id="song-library" className="library-section" aria-labelledby="library-title">
           <div className="library-heading"><h2 id="library-title">{songs.length.toLocaleString()} songs</h2><button className="edit-button" onClick={()=>{setMessage("");setEditor({title:"",artist:"",set:"Pop/Soft Rock",note:""});}}>Add song</button></div>
           <div className="search-filter-panel"><div className="search-field"><Search size={20} /><label htmlFor="song-search" className="sr-only">Search songs</label><input ref={searchRef} id="song-search" type="search" placeholder="Search title, artist, or set…" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" />{query ? <button onClick={() => { setQuery(""); searchRef.current?.focus(); }} aria-label="Clear search"><X size={16} /></button> : <kbd>/</kbd>}</div><details className="owner-library-filters"><summary>Filters &amp; sorting{filtered&&<span>Filters active</span>}</summary><div className="filter-controls"><label><span>Set</span><select aria-label="Filter by set" value={set} onChange={event => setSet(event.target.value)}><option value="All">All sets</option>{setNames.map(name => <option key={name}>{name}</option>)}</select></label><label className="artist-filter"><span>Artist / source</span><select aria-label="Filter by artist or source" value={artist} onChange={event => setArtist(event.target.value)}><option value="All">All artists & sources</option>{artists.map(name => <option key={name}>{name}</option>)}</select></label><label className="show-filter"><span>This show</span><select aria-label="Filter by played status" value={showFilter} onChange={event => setShowFilter(event.target.value)}><option value="all">All songs</option><option value="unplayed">Not played</option><option value="played">Played</option></select></label><label className="sort-filter"><span>Sort by</span><select aria-label="Sort songs" value={`${sort}-${direction}`} onChange={event => { const [field, order] = event.target.value.split("-"); setSort(field as SortField); setDirection(order as "asc" | "desc"); }}><option value="title-asc">Title: A–Z</option><option value="title-desc">Title: Z–A</option><option value="artist-asc">Artist: A–Z</option><option value="artist-desc">Artist: Z–A</option><option value="set-asc">Set: A–Z</option><option value="set-desc">Set: Z–A</option></select></label></div></details></div>
-          <div className="result-toolbar"><div className="result-status" role="status" aria-live="polite" aria-atomic="true">{showLibraryResults?<span><strong>{visible.length}</strong> matches</span>:null}{favoritesOnly && <span className="favorite-status"><Star size={12} fill="currentColor" />Favorites</span>}</div><div className="result-actions"><button className={`favorite-filter ${favoritesOnly ? "selected" : ""}`} aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(value => !value)}><Star size={14} fill={favoritesOnly ? "currentColor" : "none"} />Favorites</button><button className="clear-filters" onClick={()=>{if(browseAll)reset();else setBrowseAll(true);}}>{browseAll?"Hide catalog":"Browse all"}</button><button className="clear-filters" onClick={reset} disabled={!filtered&&!browseAll}>Clear filters</button></div></div>
-          {ownerView==="songs"&&showLibraryResults&&<div className="owner-library-results">
+          <div className="result-toolbar"><div className="result-status" role="status" aria-live="polite" aria-atomic="true">{showLibraryResults?<span><strong>{visible.length}</strong> matches</span>:null}{favoritesOnly && <span className="favorite-status"><Star size={12} fill="currentColor" />Favorites</span>}</div><div className="result-actions"><button className={`favorite-filter ${favoritesOnly ? "selected" : ""}`} aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(value => !value)}><Star size={14} fill={favoritesOnly ? "currentColor" : "none"} />Favorites</button><button className="clear-filters" onClick={reset} disabled={!filtered}>Clear filters</button></div></div>
+          {showLibraryResults&&<div className="owner-library-results">
           <div className="song-table-wrap"><table className="song-table" role="table">
             <caption className="sr-only">Songbook song entries. Select a title to focus on a song for performance.</caption>
             <thead role="rowgroup"><tr role="row">
@@ -353,7 +347,7 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
               </tr>;
             })}</tbody>
           </table>
-            {visible.length === 0 && <div className="empty-state"><Search size={28} /><h3>{favoritesOnly && !query && artist === "All" && set === "All" && showFilter === "all" ? "Your favorites start here" : "No songs found"}</h3><p>{favoritesOnly && !query && artist === "All" && set === "All" && showFilter === "all" ? "Star a song to keep it close for your next performance." : "Try another title, artist, set, or played status, or clear your filters."}</p><button onClick={()=>{reset();setBrowseAll(true);}}>Browse all songs<ChevronRight size={15} /></button></div>}
+            {visible.length === 0 && <div className="empty-state"><Search size={28} /><h3>{favoritesOnly && !query && artist === "All" && set === "All" && showFilter === "all" ? "Your favorites start here" : "No songs found"}</h3><p>{favoritesOnly && !query && artist === "All" && set === "All" && showFilter === "all" ? "Star a song to keep it close for your next performance." : "Try another title, artist, set, or played status, or clear your filters."}</p><button onClick={reset}>Browse all songs<ChevronRight size={15} /></button></div>}
           </div>
           <div className="owner-page-controls" aria-label="Song library pages"><button className="edit-button" disabled={actualLibraryPage===1} onClick={()=>setLibraryPage(actualLibraryPage-1)}>Previous</button><span>{visible.length?((actualLibraryPage-1)*15+1):0}–{Math.min(actualLibraryPage*15,visible.length)} of {visible.length} · Page {actualLibraryPage}/{libraryPageCount}</span><button className="edit-button" disabled={actualLibraryPage===libraryPageCount} onClick={()=>setLibraryPage(actualLibraryPage+1)}>Next</button></div>
           </div>}

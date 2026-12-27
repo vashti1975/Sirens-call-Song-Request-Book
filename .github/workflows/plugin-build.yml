@@ -2,7 +2,7 @@ name: Build and publish Dalamud companions
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, community-hosting-pilot]
     paths: ['bridge/**', 'bridge-tramatic/**', 'bridge-tests/**', 'scripts/*plugin*.py', 'scripts/prepare-release.py', '.github/workflows/plugin-build.yml']
   push:
     branches: [main]
@@ -55,6 +55,7 @@ jobs:
           path: |
             plugin-dist/*.zip
             plugin-dist/pluginmaster.json
+            plugin-dist/community-pluginmaster.json
             plugin-dist/SHA256SUMS.txt
             plugin-dist/release-notes.md
           if-no-files-found: error
@@ -71,16 +72,14 @@ jobs:
           $tag = "v$version"
           gh release view $tag --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists. Increase the project versions before publishing another build." }
-          gh release create $tag plugin-dist/SongbookSync.zip plugin-dist/TramaticSync.zip plugin-dist/pluginmaster.json plugin-dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "Siren's call Song Request Book $version" --notes-file plugin-dist/release-notes.md
+          gh release create $tag plugin-dist/SongbookSync.zip plugin-dist/TramaticSync.zip plugin-dist/pluginmaster.json plugin-dist/community-pluginmaster.json plugin-dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "Siren's call Song Request Book $version" --notes-file plugin-dist/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git pull --ff-only origin main
           if ($LASTEXITCODE -ne 0) { throw 'Source branch advanced incompatibly. The release is retained; update the feed from its verified asset.' }
           Copy-Item plugin-dist/pluginmaster.json pluginmaster.json -Force
-          $community = @(Get-Content pluginmaster.json -Raw | ConvertFrom-Json | Where-Object { $_.InternalName -eq "SongbookSync" })
-          $community[0].Description = "Community Songbook companion for standard MidiBard 2. Syncs song status, durations, played requests and optional /s announcements. Install only on the lead bard; pair to your own hosted songbook. Playback is read-only."
-          ConvertTo-Json -InputObject $community -Depth 10 | Set-Content community-pluginmaster.json -Encoding utf8
+          Copy-Item plugin-dist/community-pluginmaster.json community-pluginmaster.json -Force
           git add pluginmaster.json community-pluginmaster.json
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 1) {

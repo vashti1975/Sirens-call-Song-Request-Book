@@ -22,7 +22,7 @@ import {formatDuration} from "../lib/durations";
 import type {PublicBudget} from "../lib/show-budget";
 import {holidays,type Holiday,type HolidaySettings} from "../lib/holiday-types";
 import { type ListenerProfileData, requestAward } from "../lib/listener-rewards";
-export default function RequesterSongbook({embedded:embeddedProp=false,rewards=false}:{embedded?:boolean;rewards?:boolean}) {
+export default function RequesterSongbook({embedded:embeddedProp=false,rewards=false,passportUrl=null}:{embedded?:boolean;rewards?:boolean;passportUrl?:string|null}) {
  const {appearance}=useAppearance();
  const pageRef=useRef<HTMLElement>(null);
  const [stickerRequest,setStickerRequest]=useState<{id:string|null;serial:number}|null>(null);
@@ -84,13 +84,14 @@ export default function RequesterSongbook({embedded:embeddedProp=false,rewards=f
  const availableHolidays=holidays.filter(holiday=>holidayAvailability?.[holiday]&&songs.some(song=>song.set===holiday));
  function browseHoliday(holiday:Holiday){clearFilters();setGenre(null);setSet(holiday);document.getElementById("listener-catalog")?.scrollIntoView({block:"start"});}
  async function submit(){if(!selected||busy||!canRequest(selected))return;setBusy(true);setError("");try{const r=await fetch("/api/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({songId:selected.id,id:requestId,requesterName:requesterName.trim(),embedded})});const d=await r.json() as {error?:string;code?:string};if(d.code==="REQUESTS_CLOSED")setRequestsOpen(false);if(!r.ok)throw new Error(d.error||"Couldn’t send request. Try again.");setSuccess(`Your request for “${selected.title}” has been sent to Songbook!`);setSelected(null);await Promise.all([load(true),loadProfile(true)]);}catch(e){setError(e instanceof Error?e.message:"Unable to send request");}finally{setBusy(false);}}
- return <main ref={pageRef} className={`listener-page${embedded?" listener-embed":""}`} data-theme={profile?.profile?.theme||"ocean"} data-performance={lite?"lite":"full"}><div className="listener-logo-header"><SongbookBrand/></div>
+ return <main ref={pageRef} className={`listener-page${embedded?" listener-embed":""}`} data-theme={profile?.profile?.theme||"band"} data-performance={lite?"lite":"full"}><div className="listener-logo-header"><SongbookBrand/></div>
  <nav className="listener-main-tabs" aria-label="Listener songbook">
   <button type="button" aria-current={tab==="songs"?"page":undefined} onClick={()=>openTab("songs")}>♫ Song requests</button>
   {rewards&&<button type="button" aria-current={rewards&&tab==="profile"?"page":undefined} onClick={()=>openTab("profile")}><Heart size={17} aria-hidden="true"/> My profile</button>}
  </nav>
  {rewards&&tab==="profile"?<section className="listener-profile-view" aria-label="My profile">
   <h1>My profile</h1><p>Favorites, request history and your collectible stickers.</p>
+  {passportUrl?<p><a className="profile-secondary" href={passportUrl} target="_blank" rel="noopener noreferrer">Open Concert Passport <ExternalLink size={14}/></a> · Keep your concert memories and stickers together.</p>:<p>Collect and arrange stickers in your Sticker Book below. The separate Concert Passport is not connected to this Songbook yet.</p>}
   <div id="listener-rewards">{embedded&&!profile?.enabled?<aside className="embed-profile-link"><a href="/requests#my-profile" target="_blank" rel="noopener noreferrer">Open your private profile <ExternalLink size={14}/></a></aside>:<ListenerProfile onOpen={()=>void loadProfile(false,true)} data={profile} busy={profileBusy} onAction={profileAction} onPlaceSticker={placeSticker}/>}
   <SpecialRewards data={profile} busy={profileBusy} onAction={profileAction} onPlaceSticker={placeSticker}/></div>
   <button className="profile-secondary" onClick={()=>openTab("songs")}>Back to song requests</button>
