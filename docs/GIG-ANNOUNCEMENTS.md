@@ -1,7 +1,6 @@
 # Optional Discord gig-start announcements
 
-This feature is disabled by default. It does not require Tramatic's private
-Gig Desk, does not start MidiBard playback, and does not require a paid plan.
+This feature is disabled by default, does not start MidiBard playback, and does not require a paid plan.
 
 1. Create your own Discord bot in the Discord Developer Portal, add it to your
    server, and grant View Channel and Send Messages in the chosen channel.

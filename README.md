@@ -1,6 +1,6 @@
 # Siren’s Call Song Request Book — Community Edition
 
-A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. The owner and listener pages are designed for modern browsers on Windows, macOS and Linux; listeners can also use a phone. Install the companion on the lead bard only. The website never starts game playback.
+A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. The owner and listener pages are designed for modern browsers on Windows, macOS and Linux; listeners can also use a phone. Pair the companion on the lead bard; other characters remain on standby. The website never starts game playback.
 
 **Community beta:** the owner dashboard, request queue and database have automated checks. Follow the setup below; report installation or in-game problems under [Issues](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues). Do not replace an existing working songbook without a backup.
 
@@ -47,4 +47,4 @@ This is an unofficial fan project licensed under AGPL-3.0.
 
 ## Optional Discord gig-start announcements
 
-Set up your own band's scheduled announcements using the [gig announcement guide](docs/GIG-ANNOUNCEMENTS.md). Disabled by default; requires no private Tramatic tools.
+Set up your own band's scheduled announcements using the [gig announcement guide](docs/GIG-ANNOUNCEMENTS.md). Disabled by default.

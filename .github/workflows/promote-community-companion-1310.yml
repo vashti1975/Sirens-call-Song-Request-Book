@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" community-release/SongbookSync.zip community-release/SHA256SUMS.txt community-release/community-pluginmaster.json --target "$SOURCE_SHA" --prerelease --title "Community SongbookSync 1.3.10 beta" --notes "Verified community companion only. Existing community users must paste their owner pairing command once on the intended lead bard after updating. Other characters stay on standby. Private TramaticSync, web deployments and the combined feed are unchanged. Mac in-game confirmation remains required."
+            gh release create "$TAG" community-release/SongbookSync.zip community-release/SHA256SUMS.txt community-release/community-pluginmaster.json --target "$SOURCE_SHA" --prerelease --title "Community SongbookSync 1.3.10 beta" --notes "Verified community companion only. Existing community users must paste their owner pairing command once on the intended lead bard after updating. Other characters stay on standby. Mac in-game confirmation remains required."
           fi
           # Assert release is public within this public repo and downloaded bytes are exact.
           gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets | jq -e --arg tag "$TAG" '.isDraft==false and .isPrerelease==true and .tagName==$tag and ([.assets[].name]|sort)==(["SHA256SUMS.txt","SongbookSync.zip","community-pluginmaster.json"]|sort)'
@@ -82,6 +82,7 @@ jobs:
             cmp "community-release/$file" "release-verify/$file"
           done
           (cd release-verify && sha256sum -c SHA256SUMS.txt)
+          gh release edit "$TAG" --notes "Siren’s Call SongbookSync 1.3.10 community beta. Paste your own Songbook pairing command on the lead bard once after updating. Other characters stay on standby. Mac in-game confirmation remains required."
       - name: Advance only the existing community feed after asset verification
         shell: bash
         run: |
