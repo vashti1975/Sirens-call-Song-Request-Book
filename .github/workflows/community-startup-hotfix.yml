@@ -1,0 +1,88 @@
+name: Community SongbookSync 1.3.11 startup hotfix
+on:
+  push:
+    branches: [community-v1.3.11-startup-hotfix]
+permissions:
+  contents: write
+concurrency:
+  group: community-startup-hotfix
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download pinned Dalamud API 15
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ref = '38d5859b17b014bfdbfbbd5d60d9433333ce330b'
+          Invoke-WebRequest "https://raw.githubusercontent.com/goatcorp/dalamud-distrib/$ref/latest.zip" -OutFile "$env:RUNNER_TEMP/dalamud.zip"
+          $env:DALAMUD_HOME = "$env:RUNNER_TEMP/dalamud"
+          Expand-Archive "$env:RUNNER_TEMP/dalamud.zip" $env:DALAMUD_HOME
+          "DALAMUD_HOME=$env:DALAMUD_HOME" >> $env:GITHUB_ENV
+      - name: Test lead identity, playback and packaging
+        run: |
+          dotnet run --project bridge-tests/test.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw 'C# tests failed' }
+          python scripts/test-plugin-package.py
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging tests failed' }
+      - name: Build community companion only
+        run: dotnet build bridge/SongbookSync.csproj --configuration Release
+      - name: Package and verify complete community installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python scripts/package-plugin.py --build-root bridge/bin/Release --output community-dist --public-base-url "https://github.com/${{ github.repository }}/releases/download/v1.3.11-community" --archive-name SongbookSync.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Installer validation failed' }
+          Move-Item community-dist/pluginmaster.json community-dist/community-pluginmaster.json
+          Expand-Archive community-dist/SongbookSync.zip "$env:RUNNER_TEMP/community-verify"
+          $dll = Join-Path "$env:RUNNER_TEMP/community-verify" 'SongbookSync.dll'
+          $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
+          if ($assembly.Name -ne 'SongbookSync' -or $assembly.Version.ToString() -ne '1.3.11.0') { throw 'Wrong compiled assembly' }
+          $files = @(Get-ChildItem "$env:RUNNER_TEMP/community-verify" -File | Select-Object -ExpandProperty Name)
+          if ($files.Count -ne 3 -or $files -notcontains 'SongbookSync.json' -or $files -notcontains 'LICENSE') { throw 'Incomplete or unexpected package' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SongbookSync-community-1.3.11
+          path: community-dist/
+          if-no-files-found: error
+      - name: Publish verified community-only release and update community feed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'v1.3.11-community'
+          git fetch origin main
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to check existing community feed' }
+          $old = @(git show origin/main:community-pluginmaster.json | Out-String | ConvertFrom-Json)
+          if ($old.Count -ne 1 -or $old[0].InternalName -ne 'SongbookSync' -or $old[0].AssemblyVersion -ne '1.3.10.0' -or $old[0].DownloadLinkUpdate -notlike '*/v1.3.10-community/SongbookSync.zip') { throw 'Community feed changed; review before publishing' }
+          gh release view $tag --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'Release already exists; never overwrite' }
+          gh release create $tag community-dist/SongbookSync.zip community-dist/community-pluginmaster.json community-dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title 'Siren''s Call Song Request Book 1.3.11 (Community)' --notes 'Fix startup crash by deferring lead-bard detection to framework updates. Preserve pairing and standby behavior. Validated package contains the compiled DLL; live XIV on Mac retest pending.'
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
+          gh release download $tag --pattern SongbookSync.zip --dir "$env:RUNNER_TEMP/community-download"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify release asset' }
+          if ((Get-FileHash community-dist/SongbookSync.zip).Hash -ne (Get-FileHash "$env:RUNNER_TEMP/community-download/SongbookSync.zip").Hash) { throw 'Released package hash mismatch' }
+          Copy-Item community-dist/community-pluginmaster.json "$env:RUNNER_TEMP/community-feed.json"
+          git switch --detach origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Could not switch to main' }
+          Copy-Item "$env:RUNNER_TEMP/community-feed.json" community-pluginmaster.json -Force
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- community-pluginmaster.json
+          git commit -m 'Publish community-only SongbookSync 1.3.11 [skip ci]'
+          if ($LASTEXITCODE -ne 0) { throw 'Feed commit failed' }
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { throw 'Feed not updated; verified release retained for review' }

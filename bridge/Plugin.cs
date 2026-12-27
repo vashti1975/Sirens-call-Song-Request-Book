@@ -55,7 +55,9 @@ public sealed class Plugin : IDalamudPlugin {
 #if TRAMATIC_COMPANION
   Baseline();
 #else
-  if(IsLead()){Baseline();wasLead=true;}
+  // Dalamud may construct the plugin before game-backed services are ready.
+  // Defer lead identification and playback baseline until the framework update.
+  wasLead=false;
 #endif
   commands.AddHandler(CommandName,new CommandInfo(Command){HelpMessage="Pair with "+CommandName+" HTTPS_URL TOKEN; status; disconnect; announcements on|off"});
   framework.Update+=Update;
@@ -72,13 +74,15 @@ public sealed class Plugin : IDalamudPlugin {
 #endif
  }
 #if !TRAMATIC_COMPANION
- string CurrentCharacter(){
+ string CurrentCharacter()=>LeadBard.TryIdentity(()=>{
+  if(!client.IsLoggedIn)return "";
   var player=objects.LocalPlayer;
-  return client.IsLoggedIn&&player!=null?LeadBard.Identity(player.Name.TextValue,player.HomeWorld.RowId):"";
- }
+  return player!=null?LeadBard.Identity(player.Name.TextValue,player.HomeWorld.RowId):"";
+ });
  // Dalamud configuration can be shared across clients. Explicit pairing is the only
  // action that selects a lead. A missing/unreadable binding never elects the first alt.
  bool IsLead(){
+  if(string.IsNullOrEmpty(leadCharacter)||string.IsNullOrEmpty(token)||string.IsNullOrEmpty(Endpoint))return false;
   if(!LeadBard.Allows(leadCharacter,CurrentCharacter()))return false;
   try{
    var config=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(configPath));

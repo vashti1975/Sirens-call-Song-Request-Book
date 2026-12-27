@@ -51,6 +51,8 @@ Console.WriteLine("Passed: song-start identity, heartbeat, pause/resume, repeat 
 var lead=LeadBard.Identity("Lead Bard",42);
 if(!LeadBard.Allows(lead,LeadBard.Identity("Lead Bard",42))||LeadBard.Allows(lead,LeadBard.Identity("Alt Bard",42))||LeadBard.Allows(lead,LeadBard.Identity("Lead Bard",43))||LeadBard.Allows(lead,"")||LeadBard.Allows("",lead)||LeadBard.Allows("","")||LeadBard.Identity("Lead Bard",0)!="")throw new Exception("Only the explicitly paired lead may report");
 Console.WriteLine("Passed: explicit lead character binding; alt, other home world, logout and legacy config fail closed.");
+if(LeadBard.TryIdentity(()=>throw new InvalidOperationException("Game object not ready"))!=""||LeadBard.Allows(lead,LeadBard.TryIdentity(()=>throw new NullReferenceException()))||LeadBard.TryIdentity(()=>lead)!=lead)throw new Exception("Unavailable character must remain on standby and retry when ready");
+Console.WriteLine("Passed: unavailable game services fail closed and recover once character identity is available.");
 class InternalPlayback {internal string FilePath=>"C:\\Music\\My Song.mid";internal string DisplayName=>"Other";}
 class DisplayOnly {internal string FilePath=>"";internal string DisplayName=>"Fallback song";}
 class LateTitle {internal string FilePath {get;set;}="";}
