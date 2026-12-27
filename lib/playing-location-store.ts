@@ -1,3 +1,4 @@
+import {armPopup} from './popup-session';
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import type { LocationSettings, PlayingLocation } from "./playing-location";
@@ -31,6 +32,7 @@ export async function locationSettings(): Promise<LocationSettings> {
 export async function setPlayingLocation(location: PlayingLocation | null) {
   if(!location)await setLocationOptIn(false);
   await env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('playing-location',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(JSON.stringify(location)).run();
+  await armPopup(env.DB!,location);
 }
 
 export async function saveVenueAndShow(id: string, location: PlayingLocation) {
@@ -39,6 +41,7 @@ export async function saveVenueAndShow(id: string, location: PlayingLocation) {
     env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind("playing-venue:" + id, value),
     env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('playing-location',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(value),
   ]);
+  await armPopup(env.DB!,location);
 }
 
 export async function deleteVenue(id: string) {
