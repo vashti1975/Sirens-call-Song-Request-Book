@@ -1,0 +1,104 @@
+name: Promote verified community SongbookSync 1.3.10
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/promote-community-companion-1310.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: community-companion-promotion
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.repository == 'vashti1975/Sirens-call-Song-Request-Book' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: '52072697840'
+      SOURCE_SHA: '65d48689ba1921d5d819baa5c364b32d238d8cd7'
+      TAG: 'v1.3.10-community'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify exact successful community build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$SOURCE_SHA" '.head_sha==$sha and .status=="completed" and .conclusion=="success" and .event=="pull_request" and .head_branch=="community-session-security" and .name=="Build and publish Dalamud companions"'
+      - uses: actions/download-artifact@v5
+        with:
+          name: SirensCall-Dalamud-companions
+          run-id: '52072697840'
+          github-token: ${{ github.token }}
+          path: verified-build
+      - name: Validate and prepare community-only assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          src=Path('verified-build')
+          dest=Path('community-release')
+          dest.mkdir()
+          archive=src/'SongbookSync.zip'
+          digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+          assert digest+'  SongbookSync.zip' in (src/'SHA256SUMS.txt').read_text().splitlines()
+          with zipfile.ZipFile(archive) as z:
+              assert sorted(z.namelist())==sorted(['SongbookSync.dll','SongbookSync.json','LICENSE'])
+              assert z.testzip() is None
+              assert z.read('SongbookSync.dll')[:2]==b'MZ'
+              manifest=json.loads(z.read('SongbookSync.json'))
+          feed=json.loads((src/'community-pluginmaster.json').read_text())
+          assert len(feed)==1
+          entry=feed[0]
+          for key in ('Name','InternalName','AssemblyVersion','DalamudApiLevel'):
+              assert entry[key]==manifest[key],key
+          assert entry['InternalName']=='SongbookSync' and entry['AssemblyVersion']=='1.3.10.0' and entry['DalamudApiLevel']==15
+          assert entry['IsHide'] is False and entry['IsTestingExclusive'] is False
+          old=json.loads(Path('community-pluginmaster.json').read_text())
+          assert len(old)==1 and old[0]['InternalName']=='SongbookSync' and old[0]['AssemblyVersion'] in ('1.3.8.0','1.3.10.0')
+          url=f"https://github.com/{os.environ['GH_REPO']}/releases/download/{os.environ['TAG']}/SongbookSync.zip"
+          entry.update(DownloadLinkInstall=url,DownloadLinkUpdate=url,Description="Community Songbook companion. Pair once on your lead bard; alts stay on standby even when enabled. Syncs playback, requests, duration and optional /s announcements. No playback control.")
+          shutil.copyfile(archive,dest/'SongbookSync.zip')
+          (dest/'SHA256SUMS.txt').write_text(digest+'  SongbookSync.zip\n')
+          (dest/'community-pluginmaster.json').write_text(json.dumps(feed,indent=2)+'\n')
+          PY
+      - name: Publish the verified community beta only
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" community-release/SongbookSync.zip community-release/SHA256SUMS.txt community-release/community-pluginmaster.json --target "$SOURCE_SHA" --prerelease --title "Community SongbookSync 1.3.10 beta" --notes "Verified community companion only. Existing community users must paste their owner pairing command once on the intended lead bard after updating. Other characters stay on standby. Private TramaticSync, web deployments and the combined feed are unchanged. Mac in-game confirmation remains required."
+          fi
+          # Assert release is public within this public repo and downloaded bytes are exact.
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets | jq -e --arg tag "$TAG" '.isDraft==false and .isPrerelease==true and .tagName==$tag and ([.assets[].name]|sort)==(["SHA256SUMS.txt","SongbookSync.zip","community-pluginmaster.json"]|sort)'
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.sha')" = "$SOURCE_SHA"
+          gh release download "$TAG" -D release-verify
+          for file in SongbookSync.zip SHA256SUMS.txt community-pluginmaster.json; do
+            cmp "community-release/$file" "release-verify/$file"
+          done
+          (cd release-verify && sha256sum -c SHA256SUMS.txt)
+      - name: Advance only the existing community feed after asset verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          git pull --ff-only origin main
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          old=json.loads(Path('community-pluginmaster.json').read_text())
+          assert len(old)==1 and old[0]['InternalName']=='SongbookSync' and old[0]['AssemblyVersion'] in ('1.3.8.0','1.3.10.0')
+          PY
+          cp release-verify/community-pluginmaster.json community-pluginmaster.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add community-pluginmaster.json
+          if ! git diff --cached --quiet; then
+            test "$(git diff --cached --name-only)" = "community-pluginmaster.json"
+            git commit -m "Publish verified community SongbookSync 1.3.10 beta [skip ci]"
+            git push origin HEAD:main
+          fi
