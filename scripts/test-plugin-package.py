@@ -1,5 +1,6 @@
 """Packaging tests with synthetic DLL bytes; does not claim to compile C#."""
 import importlib.util
+import hashlib
 import json
 import tempfile
 import unittest
@@ -11,6 +12,10 @@ spec = importlib.util.spec_from_file_location("package_plugin", Path(__file__).w
 package_plugin = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(package_plugin)
 
+
+release_spec = importlib.util.spec_from_file_location("prepare_release", Path(__file__).with_name("prepare-release.py"))
+release = importlib.util.module_from_spec(release_spec)
+release_spec.loader.exec_module(release)
 
 class PackageTests(unittest.TestCase):
     def setUp(self):
@@ -62,6 +67,36 @@ class PackageTests(unittest.TestCase):
             bad = dict(self.manifest, **{key: value})
             with self.subTest(key=key), self.assertRaises(ValueError):
                 package_plugin.prepare(self.archive({"SongbookSync.json": json.dumps(bad)}), self.root / "out")
+
+    def test_release_feeds_single_community_and_verified_packages(self):
+        version = self.manifest["AssemblyVersion"].rsplit(".", 1)[0]
+        base = "https://github.com/test/songbook/releases/download/v" + version
+        output = self.root / "release"
+        output.mkdir()
+        entries, checksums = [], []
+        for internal in ("SongbookSync", "TramaticSync"):
+            manifest = dict(self.manifest, InternalName=internal)
+            entry = dict(manifest, IsHide=False, IsTestingExclusive=False,
+                         DownloadLinkInstall=base + "/" + internal + ".zip",
+                         DownloadLinkUpdate=base + "/" + internal + ".zip")
+            archive = output / (internal + ".zip")
+            with ZipFile(archive, "w") as z:
+                z.writestr(internal + ".dll", b"MZsynthetic")
+                z.writestr(internal + ".json", json.dumps(manifest))
+                z.writestr("LICENSE", "Fixture")
+            checksums.append(hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name)
+            entries.append(entry)
+        community = release.validate_installer_feeds(entries, output, base, version, checksums)
+        self.assertEqual([x["InternalName"] for x in community], ["SongbookSync"])
+        self.assertEqual(community[0]["DownloadLinkInstall"], entries[0]["DownloadLinkInstall"])
+        with self.assertRaises(ValueError):
+            release.validate_installer_feeds([entries[0], entries[0]], output, base, version, checksums)
+        with self.assertRaises(ValueError):
+            release.validate_installer_feeds([dict(entries[0], DownloadLinkInstall=entries[1]["DownloadLinkInstall"]), entries[1]], output, base, version, checksums)
+        with self.assertRaises(ValueError):
+            release.validate_installer_feeds(entries, output, base, version, ["bad", checksums[1]])
+        with self.assertRaises(ValueError):
+            release.validate_installer_feeds([dict(entries[0], Name="Wrong"), entries[1]], output, base, version, checksums)
 
     def test_public_url_never_embeds_credentials(self):
         for value in ["http://example.test", "https://user:secret@example.test", "https://example.test/?token=secret",

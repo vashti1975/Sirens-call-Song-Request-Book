@@ -32,3 +32,5 @@ jobs:
         run: npm run test:core
       - name: Build production web app
         run: npm run build
+      - name: Verify built community Workers on isolated local databases
+        run: node scripts/check-built-pilot.mjs

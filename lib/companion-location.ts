@@ -1,5 +1,6 @@
 import {env} from 'cloudflare:workers';
 import {z} from 'zod';
+import {isCurrentCompanionHash} from './companion-scope';
 import {hashToken} from './midibard';
 import {textPlayingLocation} from './playing-location';
 const field=(length:number)=>z.string().trim().min(1).max(length).refine(s=>!/[\u0000-\u001f\u007f]/.test(s));
@@ -13,7 +14,7 @@ export async function saveDetectedLocation(token:string,snapshot:Snapshot|null){
 }
 export async function readDetectedLocation(){
  const row=await env.DB!.prepare("SELECT s.show_id AS value,c.token_hash AS hash FROM show_state s JOIN midibard_connection c ON c.id='owner' WHERE s.id='companion-location'").first<{value:string;hash:string}>();
- if(!row)return null;
+ if(!row||!isCurrentCompanionHash(row.hash))return null;
  try{
   const saved=JSON.parse(row.value),now=Date.now();
   if(saved.hash!==row.hash||!Number.isFinite(saved.receivedAt)||saved.receivedAt>now||now-saved.receivedAt>30000)return null;

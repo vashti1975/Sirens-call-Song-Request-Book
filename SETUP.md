@@ -1,6 +1,11 @@
 # Get your Songbook running
 
-## 1. Create your website on Cloudflare
+## 1. Choose your website setup
+
+**Invited browser-hosted pilot testers:** Open the website link supplied by the pilot administrator and sign in using your private owner key. Skip the website installer and Cloudflare account creation below; go directly to section 2. No Mac desktop installer or separate hosting account is needed.
+
+### Self-hosted beta (optional)
+
 
 Your Songbook needs a website so listeners can browse and request music. The installer sets it up on your own Cloudflare account. This is a one-time setup on one computer. Afterward, use the owner and listener pages in a modern browser on Windows, macOS or Linux. Listeners do not install anything.
 
@@ -77,7 +82,9 @@ The companion is read-only for MidiBard playback. Requests never start songs. Th
 | Setup stops | Run the installer again. It keeps your saved database and key. |
 | Website won't open | Check [Cloudflare](https://dash.cloudflare.com/) and free-plan usage. |
 | Owner key needed | Open the private owner key file shown by the installer. Never share it. |
-| Plugin not shown | Check the Dalamud repository URL, enable it, save and refresh the plugin installer. |
+| Plugin not shown / unknown repository | Check the exact community-only URL in section 2. Remove the stale or duplicate Songbook repository entry, add the correct one, enable it, save and refresh. |
+| Plugin visible but installation fails | Fully restart FFXIV once and retry. If it fails again, send the relevant Dalamud error from `/xllog`, OS and plugin version. Do not share keys, bypass Mac security or add the private Tramatic feed. |
+| Companion key rejected after an owner recovery | For the next generation-bound hosted pilot revision, generate a new pairing command after signing in with the replacement owner key. A normal refresh does not require this. Existing pilot testers should continue using their current credentials until notified of an approved upgrade. |
 | Connection not green | Keep MidiBard 2 enabled; use `/songbooksync status` and the owner website reconnect button. |
 | Filename not matched | Open Match or ignore and select the song once. |
 | Something else | [Report an issue](https://github.com/vashti1975/Sirens-call-Song-Request-Book/issues). Do not include keys or private data. |
