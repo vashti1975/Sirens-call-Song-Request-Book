@@ -15,7 +15,7 @@ public sealed class Plugin : IDalamudPlugin {
  string Endpoint="https://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard";
 #else
  const string CommandName="/songbooksync";
- const string DisplayName="Siren's call Song Request Book";
+ const string DisplayName="Siren's Call Songbook";
  string Endpoint="";
 #endif
  readonly IDalamudPluginInterface pi;
