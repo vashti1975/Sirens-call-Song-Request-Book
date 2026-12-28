@@ -1,0 +1,32 @@
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+const bundle=await build({stdin:{contents:"export * from './lib/popup-session'; export * from './lib/gig-announcements';",resolveDir:fileURLToPath(new URL('../',import.meta.url))},bundle:true,platform:'node',format:'esm',write:false});
+const {armPopup,readPopup,queuePopup,runGigChecks,savePopupSettings,setEnabled,readSchedule,addGig,newGig}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+const conn=new DatabaseSync(':memory:');
+conn.exec('CREATE TABLE show_state(id TEXT PRIMARY KEY,show_id TEXT NOT NULL)');
+const db={prepare(sql){let args=[];return {bind(...a){args=a;return this},async all(){return {results:conn.prepare(sql).all(...args)}},async first(){return conn.prepare(sql).get(...args)||null},async run(){return {meta:conn.prepare(sql).run(...args)}}}}};
+const now=Date.now(),location={kind:'city',performanceType:'popup',name:'Limsa',dataCenter:'Crystal',world:'Diabolos',zone:'Lower Decks',address:'',x:null,y:null},config={token:'test',channel:'111111111111111111'},origin='https://example.invalid';
+assert.equal(await readPopup(db,location,true,now),null);
+await armPopup(db,location,now);
+assert.equal(await readPopup(db,location,false,now),null);
+const popup=await readPopup(db,location,true,now);
+await Promise.all([armPopup(db,location,now+1),armPopup(db,location,now+1)]);
+assert.equal((await readPopup(db,location,true,now+1)).id,popup.id);
+assert.equal(await readPopup(db,location,true,now+3600000),null);
+let posts=0;const real=fetch;
+globalThis.fetch=async(url,init)=>{if(url.endsWith('/messages')){posts++;assert.match(JSON.parse(init.body).content,/Diabolos/)}return Response.json({id:'222222222222222222'})};
+try{
+ await setEnabled(db,true);await savePopupSettings(db,{band:'Example Band',crosspost:true});
+ await Promise.all([queuePopup(db,config,popup,origin,now),queuePopup(db,config,popup,origin,now)]);
+ await Promise.all([runGigChecks(db,config,now,popup.id),runGigChecks(db,config,now,popup.id)]);
+ assert.equal(posts,1);
+ await queuePopup(db,config,popup,origin,now+1000);await runGigChecks(db,config,now+1000,popup.id);assert.equal(posts,1);
+ assert.equal((await readSchedule(db,config)).gigs[0].state,'sent');
+ await armPopup(db,null,now+2000);await armPopup(db,location,now+2000);const second=await readPopup(db,location,true,now+2000);assert.notEqual(second.id,popup.id);
+ await addGig(db,newGig({band:'Example Band',title:'Scheduled',location:'Venue',start:now+2000,end:now+30000},origin,now));
+ await queuePopup(db,config,second,origin,now+2000);
+ assert.equal((await readSchedule(db,config)).gigs.length,2);
+}finally{globalThis.fetch=real;conn.close()}
+console.log('Pop-up: explicit public location/live playback, concurrent and repeat checks, stop/restart, schedule precedence passed.');
