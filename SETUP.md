@@ -40,7 +40,7 @@ This is a one-time installation on the owner's computer. The script is open sour
    https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
    ```
 
-4. Enter `/xlplugins`, search for **Siren's call Song Request Book**, and install it. Install it only on the lead bard.
+4. Enter `/xlplugins`, search for **Siren's Call Songbook**, and install it. Install it only on the lead bard.
 
 ## 3. Connect your Songbook
 

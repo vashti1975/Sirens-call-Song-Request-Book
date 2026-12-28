@@ -855,3 +855,8 @@ body{background-color:var(--page);color:var(--text)}
 .listener-page .theme-choice.theme-amethyst{background:#382846;border-color:#79558e;color:#f4eafc}
 .listener-page .theme-choice.theme-ember{background:#482637;border-color:#945565;color:#ffedf0}
 input:not([type=range]),textarea,[contenteditable=true]{user-select:text;-webkit-user-select:text}
+
+/* Approved community Songbook artwork, with compact responsive sizing. */
+.songbook-brand.songbook-brand-official{flex-direction:column;gap:2px;align-items:center;text-align:center;padding:4px 0}
+.songbook-brand.songbook-brand-official img,.logo-header .songbook-brand.songbook-brand-official img,.listener-logo-header .songbook-brand.songbook-brand-official img,.access-page .songbook-brand.songbook-brand-official img{width:220px;height:auto;max-height:128px;object-fit:contain}
+@media(max-width:700px){.songbook-brand.songbook-brand-official img,.logo-header .songbook-brand.songbook-brand-official img,.listener-logo-header .songbook-brand.songbook-brand-official img{width:174px;height:auto;max-height:100px}}

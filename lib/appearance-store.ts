@@ -10,7 +10,13 @@ export const appearanceSchema = z.object({
 }).strict();
 export async function readAppearance(): Promise<Appearance> {
   const row=await env.DB!.prepare("SELECT show_id AS value FROM show_state WHERE id='appearance'").first<{value:string}>();
-  try {return row ? appearanceSchema.parse(JSON.parse(row.value)) : defaultAppearance;} catch {return defaultAppearance;}
+  try {
+    if (!row) return defaultAppearance;
+    const saved=appearanceSchema.parse(JSON.parse(row.value));
+    // Only replace the legacy product defaults; preserve each bard's custom name, artwork and colors.
+    if (saved.title === "Siren's call Song Request Book") return {...saved,title:defaultAppearance.title,logo:saved.logo||defaultAppearance.logo};
+    return saved;
+  } catch {return defaultAppearance;}
 }
 export async function writeAppearance(value:Appearance) {
   await env.DB!.prepare("INSERT INTO show_state(id,show_id) VALUES('appearance',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(JSON.stringify(value)).run();

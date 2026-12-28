@@ -3,12 +3,12 @@ import "./globals.css";
 import AppearanceProvider from "./appearance-provider";
 
 export const metadata: Metadata = {
-  title: "Siren's call Song Request Book",
+  title: "Siren's Call Songbook",
   description: "A customizable song request program for Final Fantasy XIV bards.",
   robots: { index: false, follow: false },
   icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+    icon: "/songbook-icon.png",
+    shortcut: "/songbook-icon.png",
   },
 };
 

@@ -1,4 +1,4 @@
-# Siren’s Call Song Request Book — Community Edition
+# Siren’s Call Songbook — Community Edition
 
 A free-to-host, browser-based songbook for FFXIV bards using **MidiBard 2**. The owner and listener pages are designed for modern browsers on Windows, macOS and Linux; listeners can also use a phone. Install the companion on the lead bard only. The website never starts game playback.
 
@@ -33,7 +33,7 @@ Add this repository to Dalamud:
 https://raw.githubusercontent.com/vashti1975/Sirens-call-Song-Request-Book/main/community-pluginmaster.json
 ```
 
-Choose **Siren's call Song Request Book** (SongbookSync).
+Choose **Siren's Call Songbook** (SongbookSync).
 
 ### Help and technical details
 
