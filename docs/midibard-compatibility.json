@@ -46,8 +46,11 @@
       "status": "Published; exact release asset SHA-256 digests matched downloaded validated Windows artifact; legacy feed verified."
     },
     "community": {
-      "published_version": "1.3.12",
-      "status": "Independent feed unchanged. Filename fallback still required in published source; separate validated release pending."
+      "published_version": "1.3.13",
+      "release_tag": "v1.3.13-community",
+      "release_commit": "318f97ab0f63aac91839676d44777fd944367947",
+      "windows_run": 52783517300,
+      "status": "Published separate prerelease from exact prior community release source. Lead identity, playback and packaging checks passed; released asset SHA-256 digests matched downloaded validated Windows artifact; community feed verified, legacy feed unchanged."
     },
     "private_vercel": {
       "published_version": "1.3.10",
