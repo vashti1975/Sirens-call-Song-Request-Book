@@ -56,10 +56,10 @@ public sealed class Plugin : IDalamudPlugin {
   playbackSource=snapshot?.Source??"Not detected. Enable MidiBard 2 or MidiBard 2 Alpha.";
   return snapshot;
  }
- void Baseline(){try{var snapshot=Playback();tracker.Baseline(snapshot?.Playing==true?snapshot.Playback:null);}catch{playbackSource="Playback interface could not be read.";tracker.Baseline(null);}}
+ void Baseline(){try{var snapshot=Playback();tracker.Baseline(snapshot?.Playing==true?snapshot.Playback:null,snapshot?.Seconds);}catch{playbackSource="Playback interface could not be read.";tracker.Baseline(null);}}
  void Command(string command,string args){
   args=args.Trim();
-  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v1.3.8] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
+  if(args=="status"||args==""){try{Playback();}catch{playbackSource="Playback interface could not be read.";}chat.Print("["+DisplayName+" v"+typeof(Plugin).Assembly.GetName().Version?.ToString(3)+"] "+status+" Say announcements: "+(announcements?"on":"off")+" Playback source: "+playbackSource);return;}
   if(args=="announcements on"||args=="announcements off"){announcements=args.EndsWith(" on");Save();chat.Print("["+DisplayName+"] Say announcements "+(announcements?"on.":"off."));return;}
   if(args=="disconnect"){shareLocation=false;token="";File.Delete(configPath);Baseline();status="Disconnected.";chat.Print("["+DisplayName+"] "+status);return;}
 #if TRAMATIC_COMPANION
