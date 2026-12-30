@@ -69,19 +69,27 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = ([xml](Get-Content bridge/SongbookSync.csproj)).Project.PropertyGroup.Version
           $tag = "v$version"
+          # This workflow publishes the legacy feed only. The community and private
+          # Vercel feeds are independent and must be built from their own source.
+          git fetch origin main
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse origin/main) -ne $env:GITHUB_SHA) { throw 'Main changed; publish only the exact validated source commit.' }
+          $existingFeed = @(Get-Content pluginmaster.json -Raw | ConvertFrom-Json)
+          $candidateVersion = [version]("$version.0")
+          foreach ($identity in @('SongbookSync','TramaticSync')) {
+            $current = @($existingFeed | Where-Object { $_.InternalName -eq $identity })
+            if ($current.Count -ne 1) { throw "Cannot verify legacy feed identity $identity." }
+            if ($candidateVersion -le [version]($current[0].AssemblyVersion)) { throw "Legacy $identity must advance beyond its current version, not replace or downgrade it." }
+          }
           gh release view $tag --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists. Increase the project versions before publishing another build." }
           gh release create $tag plugin-dist/SongbookSync.zip plugin-dist/TramaticSync.zip plugin-dist/pluginmaster.json plugin-dist/SHA256SUMS.txt --target $env:GITHUB_SHA --title "Siren's call Song Request Book $version" --notes-file plugin-dist/release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git pull --ff-only origin main
-          if ($LASTEXITCODE -ne 0) { throw 'Source branch advanced incompatibly. The release is retained; update the feed from its verified asset.' }
+          git fetch origin main
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse origin/main) -ne $env:GITHUB_SHA) { throw 'Source branch advanced. The release is retained; update the legacy feed only from its verified asset.' }
           Copy-Item plugin-dist/pluginmaster.json pluginmaster.json -Force
-          $community = @(Get-Content pluginmaster.json -Raw | ConvertFrom-Json | Where-Object { $_.InternalName -eq "SongbookSync" })
-          $community[0].Description = "Community Songbook companion for standard MidiBard 2. Syncs song status, durations, played requests and optional /s announcements. Install only on the lead bard; pair to your own hosted songbook. Playback is read-only."
-          ConvertTo-Json -InputObject $community -Depth 10 | Set-Content community-pluginmaster.json -Encoding utf8
-          git add pluginmaster.json community-pluginmaster.json
+          git add pluginmaster.json
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 1) {
             git commit -m "Publish Dalamud installer feed $tag [skip ci]"
