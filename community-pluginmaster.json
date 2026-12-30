@@ -3,7 +3,7 @@
     "Author": "Siren's Call",
     "Name": "Siren's Call Songbook",
     "InternalName": "SongbookSync",
-    "AssemblyVersion": "1.3.12.0",
+    "AssemblyVersion": "1.3.13.0",
     "Description": "Connects MidiBard 2 (standard or Zune Alpha) to your song request book. Syncs playback, marks requests played, shows Playing now, and optionally announces titles, artists and request credits in /s. Paste the private pairing command on your lead bard once. The paired character is remembered; all other characters stay on standby, even if the plugin is enabled. Requires a hosted songbook and a private pairing key. Reads song duration and live progress and optionally shares in-game performance location without the Alpha API. Reports your current FFXIV world and zone privately for pop-up performances; no MidiBard API or saved pin needed.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/vashti1975/Sirens-call-Song-Request-Book",
@@ -23,8 +23,8 @@
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://github.com/vashti1975/Sirens-call-Song-Request-Book/releases/download/v1.3.12-community/SongbookSync.zip",
-    "DownloadLinkUpdate": "https://github.com/vashti1975/Sirens-call-Song-Request-Book/releases/download/v1.3.12-community/SongbookSync.zip",
-    "LastUpdate": 1798453838
+    "DownloadLinkInstall": "https://github.com/vashti1975/Sirens-call-Song-Request-Book/releases/download/v1.3.13-community/SongbookSync.zip",
+    "DownloadLinkUpdate": "https://github.com/vashti1975/Sirens-call-Song-Request-Book/releases/download/v1.3.13-community/SongbookSync.zip",
+    "LastUpdate": 1798645409
   }
 ]
