@@ -1,6 +1,9 @@
 using SongbookSync;
 MidiBardReaderTests.Run();
 PerformanceTelemetryTests.Run();
+if(LegacyTramaticAddress.ForConnection("https://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard")!=LegacyTramaticAddress.Current)throw new Exception("Retired Tramatic endpoint must migrate");
+foreach(var host in new[]{"https://example.test/api/midibard","https://tramatic-songbook.affectionategecko4.chatgpt.site.example.test/api/midibard","https://tramatic-songbook.affectionategecko4.chatgpt.site/api/other","https://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard?test=1","http://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard",""})
+ if(LegacyTramaticAddress.ForConnection(host)!=host)throw new Exception("Unrelated endpoints must not migrate");
 var keepalive=new ConnectionHeartbeat();
 if(!keepalive.Due(0)||keepalive.Due(2000)||!keepalive.Due(10000))throw new Exception("Idle keepalive must be bounded to ten seconds");
 keepalive.Contact(16000);

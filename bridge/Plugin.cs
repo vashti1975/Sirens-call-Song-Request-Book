@@ -12,7 +12,7 @@ public sealed class Plugin : IDalamudPlugin {
 #if TRAMATIC_COMPANION
  const string CommandName="/tramaticsync";
  const string DisplayName="Siren's call Song Request Book";
- string Endpoint="https://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard";
+ string Endpoint=LegacyTramaticAddress.Current;
 #else
  const string CommandName="/songbooksync";
  const string DisplayName="Siren's call Song Request Book";
@@ -44,11 +44,26 @@ public sealed class Plugin : IDalamudPlugin {
   this.pi=pi;this.framework=framework;this.commands=commands;this.chat=chat;this.client=client;this.objects=objects;this.dataManager=dataManager;
   configPath=Path.Combine(pi.GetPluginConfigDirectory(),"connection.json");
   try{var config=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(configPath));token=config?.GetValueOrDefault("token")??"";Endpoint=config?.GetValueOrDefault("endpoint")??Endpoint;announcements=config?.GetValueOrDefault("announcements")!="false";}catch{}
+#if TRAMATIC_COMPANION
+  var migrated=LegacyTramaticAddress.ForConnection(Endpoint);
+  if(migrated!=Endpoint){
+   Endpoint=migrated;
+   // Keep the pairing key and preferences; read-only config must not block use in memory.
+   try{Save();}catch{status="Connection address updated in memory; local settings could not be saved.";}
+  }
+#endif
   Baseline();
   commands.AddHandler(CommandName,new CommandInfo(Command){HelpMessage="Pair with "+CommandName+" HTTPS_URL TOKEN; status; disconnect; announcements on|off"});
   framework.Update+=Update;
  }
- void Save(){Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);File.WriteAllText(configPath,JsonSerializer.Serialize(new Dictionary<string,string>{{"token",token},{"endpoint",Endpoint},{"announcements",announcements?"true":"false"}}));}
+ void Save(){
+  Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
+  var temp=configPath+"."+Guid.NewGuid().ToString("N")+".tmp";
+  try{
+   File.WriteAllText(temp,JsonSerializer.Serialize(new Dictionary<string,string>{{"token",token},{"endpoint",Endpoint},{"announcements",announcements?"true":"false"}}));
+   File.Move(temp,configPath,true);
+  }finally{if(File.Exists(temp))File.Delete(temp);}
+ }
  MidiBardSnapshot? Playback(){
   commands.Commands.TryGetValue("/midibard",out var command);
   if(command==null)commands.Commands.TryGetValue("/mbard",out command);
