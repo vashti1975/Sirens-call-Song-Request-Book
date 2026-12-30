@@ -10,6 +10,13 @@ var internalName=PlaybackDetails.FileName(new InternalPlayback());
 if(internalName!="My Song.mid")throw new Exception("Internal MIDI filename was not detected: "+internalName);
 if(PlaybackDetails.FileName(new DisplayOnly())!="Fallback song")throw new Exception("Display name fallback failed");
 Console.WriteLine("Passed: internal MidiBard-style filename properties and display name fallback.");
+var online = new OnlineLibraryPlayback();
+if(PlaybackDetails.FileName(online)!="Online song.mid")throw new Exception("Pathless Alpha filename must be detected");
+var onlineTracker=new PlaybackTracker();
+var onlineStart=onlineTracker.Observe(online,true,0,0);
+if(onlineStart is not {Action:"start",File:"Online song.mid"})throw new Exception("Pathless playback must reach matching");
+if(onlineTracker.Observe(online,true,1,1000)!=null)throw new Exception("Pathless playback must not reannounce");
+Console.WriteLine("Passed: Alpha 1.15.0.208 online filename, read-only matching and announcement identity.");
 var tracker=new PlaybackTracker();
 var playback=new InternalPlayback();
 var first=tracker.Observe(playback,true,0,0)!;
@@ -56,3 +63,5 @@ Console.WriteLine("Passed: unavailable game services fail closed and recover onc
 class InternalPlayback {internal string FilePath=>"C:\\Music\\My Song.mid";internal string DisplayName=>"Other";}
 class DisplayOnly {internal string FilePath=>"";internal string DisplayName=>"Fallback song";}
 class LateTitle {internal string FilePath {get;set;}="";}
+
+class OnlineLibraryPlayback {internal string? FilePath=>null;internal string FileName=>"Online song.mid";internal string? DisplayName=>null;}

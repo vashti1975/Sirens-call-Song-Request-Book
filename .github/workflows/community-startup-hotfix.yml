@@ -1,7 +1,7 @@
-name: Siren's Call Songbook community 1.3.12 branding
+name: Siren's Call Songbook community 1.3.13 MidiBard compatibility
 on:
   push:
-    branches: [community-v1.3.11-startup-hotfix]
+    branches: [maintenance/community-midibard-208-1313]
 permissions:
   contents: write
 concurrency:
@@ -42,13 +42,13 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          python scripts/package-plugin.py --build-root bridge/bin/Release --output community-dist --public-base-url "https://github.com/${{ github.repository }}/releases/download/v1.3.12-community" --archive-name SongbookSync.zip
+          python scripts/package-plugin.py --build-root bridge/bin/Release --output community-dist --public-base-url "https://github.com/${{ github.repository }}/releases/download/v1.3.13-community" --archive-name SongbookSync.zip
           if ($LASTEXITCODE -ne 0) { throw 'Installer validation failed' }
           Move-Item community-dist/pluginmaster.json community-dist/community-pluginmaster.json
           Expand-Archive community-dist/SongbookSync.zip "$env:RUNNER_TEMP/community-verify"
           $dll = Join-Path "$env:RUNNER_TEMP/community-verify" 'SongbookSync.dll'
           $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
-          if ($assembly.Name -ne 'SongbookSync' -or $assembly.Version.ToString() -ne '1.3.12.0') { throw 'Wrong compiled assembly' }
+          if ($assembly.Name -ne 'SongbookSync' -or $assembly.Version.ToString() -ne '1.3.13.0') { throw 'Wrong compiled assembly' }
           $manifest = Get-Content "$env:RUNNER_TEMP/community-verify/SongbookSync.json" -Raw | ConvertFrom-Json
           $feed = @(Get-Content community-dist/community-pluginmaster.json -Raw | ConvertFrom-Json)
           if ($manifest.Name -ne "Siren's Call Songbook" -or $feed.Count -ne 1 -or $feed[0].Name -ne $manifest.Name -or $feed[0].InternalName -ne 'SongbookSync') { throw 'Brand or plugin identity mismatch' }
@@ -56,7 +56,7 @@ jobs:
           if ($files.Count -ne 3 -or $files -notcontains 'SongbookSync.json' -or $files -notcontains 'LICENSE') { throw 'Incomplete or unexpected package' }
       - uses: actions/upload-artifact@v4
         with:
-          name: SongbookSync-community-1.3.12
+          name: SongbookSync-community-1.3.13
           path: community-dist/
           if-no-files-found: error
       - name: Publish verified community-only release and update community feed
@@ -66,14 +66,14 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $tag = 'v1.3.12-community'
+          $tag = 'v1.3.13-community'
           git fetch origin main
           if ($LASTEXITCODE -ne 0) { throw 'Unable to check existing community feed' }
           $old = @(git show origin/main:community-pluginmaster.json | Out-String | ConvertFrom-Json)
-          if ($old.Count -ne 1 -or $old[0].InternalName -ne 'SongbookSync' -or $old[0].AssemblyVersion -ne '1.3.11.0' -or $old[0].DownloadLinkUpdate -notlike '*/v1.3.11-community/SongbookSync.zip') { throw 'Community feed changed; review before publishing' }
+          if ($old.Count -ne 1 -or $old[0].InternalName -ne 'SongbookSync' -or $old[0].AssemblyVersion -ne '1.3.12.0' -or $old[0].DownloadLinkUpdate -notlike '*/v1.3.12-community/SongbookSync.zip') { throw 'Community feed changed; review before publishing' }
           gh release view $tag --json tagName 2>$null
           if ($LASTEXITCODE -eq 0) { throw 'Release already exists; never overwrite' }
-          gh release create $tag community-dist/SongbookSync.zip community-dist/community-pluginmaster.json community-dist/SHA256SUMS.txt --target $env:GITHUB_SHA --prerelease --title 'Siren''s Call Songbook 1.3.12 (Community Beta)' --notes 'Approved community branding only. Existing SongbookSync identity, pairing, startup protection and settings remain unchanged.'
+          gh release create $tag community-dist/SongbookSync.zip community-dist/community-pluginmaster.json community-dist/SHA256SUMS.txt --target $env:GITHUB_SHA --prerelease --title 'Siren''s Call Songbook 1.3.13 (Community Beta)' --notes 'Recognize the read-only filename of online-library playback in MidiBard2 Alpha 1.15.0.208. Retain existing SongbookSync identity, branding, lead-bard pairing, startup protection and settings. Connecting and polling never start music or enable native requests. Live FFXIV validation remains required.'
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
           gh release download $tag --pattern SongbookSync.zip --dir "$env:RUNNER_TEMP/community-download"
           if ($LASTEXITCODE -ne 0) { throw 'Could not verify release asset' }
@@ -85,7 +85,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- community-pluginmaster.json
-          git commit -m 'Publish community-only SongbookSync 1.3.12 [skip ci]'
+          git commit -m 'Publish community-only SongbookSync 1.3.13 [skip ci]'
           if ($LASTEXITCODE -ne 0) { throw 'Feed commit failed' }
           git push origin HEAD:main
           if ($LASTEXITCODE -ne 0) { throw 'Feed not updated; verified release retained for review' }
