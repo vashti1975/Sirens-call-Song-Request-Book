@@ -15,5 +15,45 @@
     "Midibard/RemoteControl/RemoteControlEndpoint.cs": "19e173a586264e7bc1d4b28fe34a287ac2eb6dae",
     "Midibard/RemoteControl/RemoteControlServer.cs": "a99c03a17614e1876b70b34c66ce483ecb8a6d7c",
     "Midibard/RemoteControl/RemoteControlService.cs": "422d19d8c620d653fa1681083c0b8dfcf0980e3e"
+  },
+  "last_review": {
+    "checked_on": "2026-12-30",
+    "upstream_commit": "717e770c93fb8b98e6711059b61c45942f8827b1",
+    "tags": [
+      "v1.15.0.208",
+      "v1.15.0.208-alpha"
+    ],
+    "commits_since_recorded_baseline": 100,
+    "changed_files": 288,
+    "findings": "RemoteControl core consumed wire contracts retained; added native queue endpoints not used. Active command manager and PlaybackCommands blobs unchanged. PlaybackSession.Current and read-only BardPlayback state retained; new internal FileName supports online-library songs without FilePath. Legacy filename reader required a read-only fallback. No playback or native request commands added.",
+    "files": {
+      "Midibard/Commands/PluginCommandManager.cs": "a3d3184caa0a6a5b5480549a8a419d82528822f0",
+      "Midibard/Commands/Subcommands/PlaybackCommands.cs": "1e7ae1b1eba718524850b365422bc144cb59750d",
+      "Midibard/Control/MidiControl/PlaybackInstance/BardPlayback.cs": "adfb937d7652f01ecd864a0920737da99bd26281",
+      "Midibard/Control/MidiControl/PlaybackSession.cs": "64d2eb84d713564025401c3bd849db61e069b818",
+      "Midibard/RemoteControl/RemoteControlContracts.cs": "8279095084cd11b2ce6f8d35cd4c4c09ad615298",
+      "Midibard/RemoteControl/RemoteControlEndpoint.cs": "f58511642fb9f2d04074d534ad2aa880541acfb2",
+      "Midibard/RemoteControl/RemoteControlServer.cs": "b278d658652409d91c19579f8f716cdee3fd9089",
+      "Midibard/RemoteControl/RemoteControlService.cs": "2cb0d53b05175621109d8e5ecacb9ee02b39107c",
+      "Midibard/MidiBard2.csproj": "f3a16b93006bd15565d848cf9ba3bb5315a47cad"
+    },
+    "legacy": {
+      "version": "1.3.10",
+      "release_tag": "v1.3.10",
+      "release_commit": "b8f4ccf4a6aff50998e721bb1f03e6ab263d54e9",
+      "windows_run": 52782758458,
+      "web_database_run": 52782758416,
+      "status": "Published; exact release asset SHA-256 digests matched downloaded validated Windows artifact; legacy feed verified."
+    },
+    "community": {
+      "published_version": "1.3.12",
+      "status": "Independent feed unchanged. Filename fallback still required in published source; separate validated release pending."
+    },
+    "private_vercel": {
+      "published_version": "1.3.10",
+      "candidate_version": "1.3.11",
+      "status": "Independent candidate built and package checksums verified; not deployed. Do not promote unrelated pending site changes or downgrade the feed."
+    },
+    "baseline_status": "Keep prior cross-channel baseline until pending channels and reconciliation are complete. Live FFXIV validation remains outstanding."
   }
 }
