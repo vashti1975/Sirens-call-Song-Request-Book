@@ -1,6 +1,9 @@
 using SongbookSync;
 MidiBardReaderTests.Run();
 PerformanceTelemetryTests.Run();
+if(LegacyTramaticAddress.ForConnection("https://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard")!=LegacyTramaticAddress.Current)throw new Exception("Retired Tramatic endpoint must migrate");
+foreach(var host in new[]{"https://example.test/api/midibard","https://tramatic-songbook.affectionategecko4.chatgpt.site.example.test/api/midibard","https://tramatic-songbook.affectionategecko4.chatgpt.site/api/other","https://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard?test=1","http://tramatic-songbook.affectionategecko4.chatgpt.site/api/midibard",""})
+ if(LegacyTramaticAddress.ForConnection(host)!=host)throw new Exception("Unrelated endpoints must not migrate");
 var keepalive=new ConnectionHeartbeat();
 if(!keepalive.Due(0)||keepalive.Due(2000)||!keepalive.Due(10000))throw new Exception("Idle keepalive must be bounded to ten seconds");
 keepalive.Contact(16000);
@@ -29,6 +32,25 @@ var changed=tracker.Observe(new DisplayOnly(),true,0,22000)!;
 if(changed.Action!="start")throw new Exception("Next song must start a new session");
 tracker.Baseline(playback);
 if(tracker.Observe(playback,true,30,24000)!=null)throw new Exception("Pairing must not announce the song already playing");
+var baselineTracker=new PlaybackTracker();
+baselineTracker.Baseline(playback,30);
+if(baselineTracker.Observe(playback,true,31,1000)!=null)throw new Exception("Pairing must suppress an in-progress song");
+var restarted=baselineTracker.Observe(playback,true,0,2000);
+if(restarted?.Action!="start")throw new Exception("Restart after pairing must not stay suppressed");
+var immediate=new PlaybackTracker();
+immediate.Baseline(playback,30);
+if(immediate.Observe(playback,true,0,1000)?.Action!="start")throw new Exception("First poll can detect restart using pairing position");
+var lateTracker=new PlaybackTracker();
+var old=lateTracker.Observe(playback,true,10,0)!;
+var late=new LateTitle();
+if(lateTracker.Observe(late,true,1,1000)!=null)throw new Exception("Missing title must not emit a start");
+var oldStop=lateTracker.Observe(late,false,1,2000);
+if(oldStop?.EventId!=old.EventId||oldStop.File!=old.File||oldStop.Playing)throw new Exception("An unnamed song must not corrupt the previous event");
+late.FileName="Late song.mid";
+var lateStart=lateTracker.Observe(late,true,2,3000);
+if(lateStart?.Action!="start"||lateStart.File!="Late song.mid"||lateStart.EventId==old.EventId)throw new Exception("Late filename must generate exactly one new event");
+if(lateTracker.Observe(late,true,3,4000)!=null)throw new Exception("Late title must not repeat the announcement");
+Console.WriteLine("Passed: pairing restart detection and late filename event integrity.");
 var safe=SayText.Command("By Request by Name\n/p <pos> ♪ Title — Artist ♪");
 if(!safe.StartsWith("/s ")||safe.Contains('\n')||safe.Contains('<')||safe.Contains('>'))throw new Exception("Only a single plain say command is permitted");
 var longCommand=SayText.Command(new string('曲',300));
@@ -36,3 +58,5 @@ if(System.Text.Encoding.UTF8.GetByteCount(longCommand)>450)throw new Exception("
 Console.WriteLine("Passed: song-start identity, heartbeat, pause/resume, repeat playback, new songs, pairing baseline, fixed say channel, control/macro removal and UTF-8 byte limits.");
 class InternalPlayback {internal string FilePath=>"C:\\Music\\My Song.mid";internal string DisplayName=>"Other";}
 class DisplayOnly {internal string FilePath=>"";internal string DisplayName=>"Fallback song";}
+
+class LateTitle { internal string? FilePath=>null; internal string? FileName {get;set;} }

@@ -39,24 +39,20 @@ def prepare_release(repository):
     (output / 'pluginmaster.json').write_text(json.dumps(entries, indent=2)+'\n', encoding='utf-8')
     (output / 'SHA256SUMS.txt').write_text('\n'.join(checksums)+'\n', encoding='utf-8')
     feed = f'https://raw.githubusercontent.com/{repository}/main/pluginmaster.json'
-    notes = f'''Siren's call Song Request Book {version}: Live FFXIV location for pop-up performances.
+    notes = f'''Siren's Call Song Request Book {version} — legacy companion maintenance.
 
-The paired Companion now reports a private current FFXIV location regardless of playback or MidiBard API settings. The owner reviews it before publishing a performance. Existing playback and pairing behavior is retained.
+- Recognize MidiBard2 Alpha 1.15.0.208's filename for online-library playback without a local path.
+- Preserve local-file and legacy display-name matching.
+- Keep playback session identity intact when a title arrives late, and detect a manual restart after pairing without announcing the song already in progress.
+- The dedicated Tramatic legacy companion recognizes its exact retired connection address and uses the current Vercel address without resetting pairing or announcement settings. Generic songbook hosts remain unchanged.
+- Discovery, connecting, idle heartbeats and duration imports never start playback or enable MidiBard's native requests.
 
-Supports MidiBard2 Alpha 1.15.0.176 (tag v1.15.0.176-alpha, source commit 2601730974804fb1e643a88d3b59fcdb8ee95e1d). Alpha now owns playback in PlaybackSession.Current, reached through the active root command's registered playback command group. Discovery never executes a playback command or scans inactive plugin assemblies. Earlier Alpha instance playback and standard MidiBard 2 remain supported. Existing pairing keys, matches and announcement preferences remain valid. The songbook also handles the Alpha API's solo/ensemble load result and explains when a band ready check is pending. Listener requests stay queued for the owner; connecting, importing lengths and polling do not start music.
+Source review: upstream v1.15.0.208 and v1.15.0.208-alpha both point to 717e770c93fb8b98e6711059b61c45942f8827b1. The consumed RemoteControl status, playlist and location contracts, registered playback command group, PlaybackSession.Current and read-only playback members remain available. Standard and earlier Alpha layouts remain covered by regression tests.
 
-Add this URL in /xlsettings > Experimental > Custom Plugin Repositories:
+Legacy feed only:
 {feed}
 
-Then open /xlplugins and install ONE companion on the lead bard:
-- Siren's call Song Request Book (SongbookSync): configurable hosted songbook; /songbooksync HTTPS_URL TOKEN.
-- Siren's call Song Request Book (TramaticSync): compatible with the existing Tramatic installation and saved key; /tramaticsync status.
-
-Existing installations keep their saved pairing key and settings. Enable your chosen MidiBard plugin, update one songbook companion on the lead bard, then start a new song. Check /tramaticsync status (or /songbooksync status) for the detected playback source. No new connection key is needed for this update.
-
-Built against Dalamud API 15 with .NET 10. Tests cover the current Alpha session layout and earlier Alpha instance layout, unloaded playback, standard static playback, filenames and position, starts and song changes, pause/resume, plugin reloads, announcement identity and installer packaging. The website API tests cover the current wire contract, manual playback, ensemble results, song lengths, request isolation and duplicate announcement protection. Live FFXIV playback and chat delivery still require an in-game check.
-
-Packages contain only the compiled companion, its matching manifest and AGPL-3.0 license; no songs, private artwork, connection keys, MidiBard DLLs or game libraries.
+Use just one companion on the lead bard. The private Tramatic Vercel installer and community feed are independent; this release does not update either. Existing settings and pairing keys are retained. Built and packaged with .NET 10 and pinned Dalamud API 15. Live in-game playback and announcements still require validation. Packages contain only the compiled companion, its manifest and AGPL license.
 '''
     (output / 'release-notes.md').write_text(notes, encoding='utf-8')
     print(f'Prepared v{version}: two compiled companions, checksums and a shared installer feed.')

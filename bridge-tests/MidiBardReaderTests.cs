@@ -46,6 +46,7 @@ internal static class MidiBardReaderTests {
   try { MidiBardReader.Read((Action<string,string>)Unrelated); throw new Exception("Unsupported command owner was accepted."); }
   catch (MissingMemberException) { }
   SessionLayout();
+  PathlessPlayback();
   Console.WriteLine("Passed: Alpha instance discovery, filename/position, start/pause/resume/next song, idle state, standard compatibility, disabled copies and plugin reload.");
  }
  static void SessionLayout() {
@@ -77,6 +78,22 @@ internal static class MidiBardReaderTests {
   Require(MidiBard.PlaybackCommands.Invocations == 0, "Discovery must never execute a playback command.");
   Console.WriteLine("Passed: Alpha 1.15.0.176 session discovery, start/pause/resume/next, unloaded playback, reload, fail-closed discovery and no command execution.");
  }
+ static void PathlessPlayback() {
+  var file = new MidiBard.TestPlayback { FilePath = null, FileName = "Online song.mid", Running = true, Seconds = 1 };
+  var session = new MidiBard.Control.MidiControl.PlaybackSession { Current = file };
+  var root = new MidiBard.PluginCommandManager(session);
+  var snapshot = MidiBardReader.Read((Action<string,string>)root.OnMainCommand)!;
+  var tracker = new PlaybackTracker();
+  var start = tracker.Observe(snapshot.Playback, snapshot.Playing, snapshot.Seconds, 0)!;
+  Require(start.Action == "start" && start.File == "Online song.mid", "Pathless Alpha playback must report its FileName.");
+  Require(MidiBard.PlaybackCommands.Invocations == 0, "Pathless discovery must remain read-only.");
+  file.FilePath = "C:\\Music\\Local song.mid";
+  Require(PlaybackDetails.FileName(file) == "Local song.mid", "Local path must retain priority.");
+  file.FilePath = null; file.FileName = " "; file.DisplayName = "Legacy title";
+  Require(PlaybackDetails.FileName(file) == "Legacy title", "Legacy display-name fallback must remain available.");
+  file.DisplayName = null;
+  Require(PlaybackDetails.FileName(file) == "", "Unknown filenames must remain empty.");
+ }
  static void Unrelated(string command, string args) { }
  static void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
 }
@@ -89,7 +106,9 @@ namespace MidiBard {
  }
  internal sealed class TestPlayback {
   public bool IsLoaded { get; set; } = true;
-  internal string FilePath => "C:\\Music\\Alpha song.mid";
+  internal string? FilePath { get; set; } = "C:\\Music\\Alpha song.mid";
+  internal string? FileName { get; set; }
+  internal string? DisplayName { get; set; }
   public bool IsRunning => Running;
   internal bool Running { get; set; }
   internal double Seconds { get; set; }
