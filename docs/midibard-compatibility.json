@@ -17,25 +17,25 @@
     "Midibard/RemoteControl/RemoteControlService.cs": "422d19d8c620d653fa1681083c0b8dfcf0980e3e"
   },
   "last_review": {
-    "checked_on": "2026-12-30",
-    "upstream_commit": "717e770c93fb8b98e6711059b61c45942f8827b1",
+    "checked_on": "2026-12-31",
+    "upstream_commit": "386779a22c976a4a10391dc470674e89635de4ec",
     "tags": [
-      "v1.15.0.208",
+      "v1.15.0.209",
       "v1.15.0.208-alpha"
     ],
-    "commits_since_recorded_baseline": 100,
-    "changed_files": 288,
-    "findings": "RemoteControl core consumed wire contracts retained; added native queue endpoints not used. Active command manager and PlaybackCommands blobs unchanged. PlaybackSession.Current and read-only BardPlayback state retained; new internal FileName supports online-library songs without FilePath. Legacy filename reader required a read-only fallback. No playback or native request commands added.",
+    "commits_since_recorded_baseline": 129,
+    "changed_files": 300,
+    "findings": "Release API including prereleases and tag refs verified: Beta 1.15.0.209 published 2026-12-31 00:31 UTC; Alpha remains 1.15.0.208 at current default branch. Compared exact commits. RemoteControl contracts, endpoint, service, active command manager and PlaybackCommands blobs unchanged. Server retains authenticated /api/v1/ routing; adds separate Solo Sync WebSocket key/route. PlaybackSession.Current, BardPlayback FilePath/FileName, IsLoaded/IsRunning and timing methods retained; additions concern solo instrument selection. Build version now derives from tag; .NET 10, Dalamud SDK 15 and assembly identities unchanged. Existing companions retain regular playback compatibility by source review; no new binary justified. Experimental Solo Sync uses separate SoloSession/SoloPartPlayer and blocks ordinary solo playback while active; telemetry for that mode is not verified and not advertised as supported. No fresh regression execution or live FFXIV validation in this review.",
     "files": {
       "Midibard/Commands/PluginCommandManager.cs": "a3d3184caa0a6a5b5480549a8a419d82528822f0",
       "Midibard/Commands/Subcommands/PlaybackCommands.cs": "1e7ae1b1eba718524850b365422bc144cb59750d",
-      "Midibard/Control/MidiControl/PlaybackInstance/BardPlayback.cs": "adfb937d7652f01ecd864a0920737da99bd26281",
-      "Midibard/Control/MidiControl/PlaybackSession.cs": "64d2eb84d713564025401c3bd849db61e069b818",
+      "Midibard/Control/MidiControl/PlaybackInstance/BardPlayback.cs": "715a93e0005738dde2bbefc536d325d1c03764cc",
+      "Midibard/Control/MidiControl/PlaybackSession.cs": "a5caef1059128ad44491a6b3243e6065b9e7a217",
       "Midibard/RemoteControl/RemoteControlContracts.cs": "8279095084cd11b2ce6f8d35cd4c4c09ad615298",
       "Midibard/RemoteControl/RemoteControlEndpoint.cs": "f58511642fb9f2d04074d534ad2aa880541acfb2",
-      "Midibard/RemoteControl/RemoteControlServer.cs": "b278d658652409d91c19579f8f716cdee3fd9089",
+      "Midibard/RemoteControl/RemoteControlServer.cs": "cbe3bb52743b6831dfbc82a16d1a197ba36990",
       "Midibard/RemoteControl/RemoteControlService.cs": "2cb0d53b05175621109d8e5ecacb9ee02b39107c",
-      "Midibard/MidiBard2.csproj": "f3a16b93006bd15565d848cf9ba3bb5315a47cad"
+      "Midibard/MidiBard2.csproj": "89eb00dab57acf048685d8f9fadfbe28cffcc41c"
     },
     "legacy": {
       "version": "1.3.10",
@@ -53,10 +53,20 @@
       "status": "Published separate prerelease from exact prior community release source. Lead identity, playback and packaging checks passed; released asset SHA-256 digests matched downloaded validated Windows artifact; community feed verified, legacy feed unchanged."
     },
     "private_vercel": {
-      "published_version": "1.3.10",
+      "published_version": "1.3.11",
       "candidate_version": "1.3.11",
-      "status": "Independent candidate built and package checksums verified; not deployed. Do not promote unrelated pending site changes or downgrade the feed."
+      "windows_run": 52780353118,
+      "production_commit": "7727ca236669b763f239969e276938c9613e7e28",
+      "status": "Live production pluginmaster.json HTTP 200 verified 1.3.11 for both identities; production Vercel deployment READY. Prior validated candidate CI success confirmed; existing package bytes not independently rehashed in this review."
     },
-    "baseline_status": "Keep prior cross-channel baseline until pending channels and reconciliation are complete. Live FFXIV validation remains outstanding."
+    "baseline_status": "Keep original cross-channel baseline and prior release evidence; current incremental source review recorded. Experimental Solo Sync telemetry and live FFXIV validation outstanding.",
+    "default_branch_commit": "717e770c93fb8b98e6711059b61c45942f8827b1",
+    "previous_reviewed_release_commit": "717e770c93fb8b98e6711059b61c45942f8827b1",
+    "changed_files_note": "GitHub compare returned 300 files (API cap); incremental comparison from prior reviewed commit returned 144 files across 29 commits.",
+    "starter_reconciliation": {
+      "commit": "dc3439015a77828af53c9b4dd7eaf4fc2c8cd1e8",
+      "web_database_run": 52909076058,
+      "status": "Reviewed current private and reusable web changes, maintenance documentation, and selected shared implementations: five-minute reserve, queued replays, owner tell requests, playback recovery, optional connections, sticker save recovery and queue behavior already ported in independent starter. Existing CI TypeScript, web/database and production build successful. Exhaustive parity of all private changes not established; no bulk copy or additional deployment."
+    }
   }
 }
