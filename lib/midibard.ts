@@ -85,7 +85,8 @@ function matchCleanSong(clean:string,songs:Song[]){
 export async function playStatements(song:Song,showId:string,cutoff=Date.now(),eventId?:string){
  const ids=(await catalog()).filter(s=>songKey(s)===songKey(song)).map(s=>s.id);
  if(showId!==await currentShow())return [];
- const guard="EXISTS (SELECT 1 FROM show_state WHERE id='current' AND show_id=?)"+(eventId?" AND NOT EXISTS (SELECT 1 FROM midibard_events WHERE id=?)":"");
+ // Fresh installations have no current row until their first reset.
+ const guard="COALESCE((SELECT show_id FROM show_state WHERE id='current'),'initial')=?"+(eventId?" AND NOT EXISTS (SELECT 1 FROM midibard_events WHERE id=?)":"");
  const guards=eventId?[showId,eventId]:[showId];
  return ids.flatMap(id=>[
   noteAwardStatement('song_id=? AND show_id=? AND created_at<=? AND '+guard,[id,showId,cutoff,...guards],cutoff),

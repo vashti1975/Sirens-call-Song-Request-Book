@@ -17,7 +17,7 @@ export const playingLocationSchema = z.object({
 export async function currentPlayingLocation(): Promise<PlayingLocation | null> {
   const row = await env.DB!.prepare("SELECT show_id AS value FROM show_state WHERE id='playing-location'").first<{value: string}>();
   if (!row) return companionLocation();
-  try { return playingLocationSchema.parse(JSON.parse(row.value)); } catch { return companionLocation(); }
+  try { const value=JSON.parse(row.value); return value===null?companionLocation():playingLocationSchema.parse(value); } catch { return null; }
 }
 
 export async function locationSettings(): Promise<LocationSettings> {
@@ -29,7 +29,7 @@ export async function locationSettings(): Promise<LocationSettings> {
 }
 
 export async function setPlayingLocation(location: PlayingLocation | null) {
-  if(!location)await setLocationOptIn(false);
+  if(!location)return setLocationOptIn(false,true);
   await env.DB!.prepare("INSERT INTO show_state (id,show_id) VALUES ('playing-location',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(JSON.stringify(location)).run();
 }
 

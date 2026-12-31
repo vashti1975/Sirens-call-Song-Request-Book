@@ -11,7 +11,7 @@ for(const name of readdirSync('drizzle').filter(n=>n.endsWith('.sql')).sort()){
  sql.exec(readFileSync('drizzle/'+name,'utf8'));
 }
 sql.exec("INSERT INTO show_state(id,show_id) VALUES('listener-rewards','on')");
-function statement(text,args=[]){return {bind(...v){return statement(text,v)},async run(){return sql.prepare(text).run(...args)},async first(){return sql.prepare(text).get(...args)||null},async all(){return {results:sql.prepare(text).all(...args)}}};}
+function statement(text,args=[]){return {bind(...v){return statement(text,v)},async run(){const result=sql.prepare(text).run(...args);return {...result,success:true,meta:{changes:result.changes}}},async first(){return sql.prepare(text).get(...args)||null},async all(){return {results:sql.prepare(text).all(...args)}}};}
 globalThis.TEST_ENV={SONGBOOK_OWNER_EMAIL:'owner@example.test',DB:{prepare:statement,async batch(items){sql.exec('BEGIN');try{const r=[];for(const i of items)r.push(await i.run());sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}}}};
 globalThis.TEST_USER=null;
 const dir=mkdtempSync(join(tmpdir(),'songbook-listener-'));
@@ -101,6 +101,17 @@ const decorate=placements=>profile.POST(action({action:'stickers',placements}));
 assert.equal((await profile.POST(action({action:'stickers',placements:layout},'/api/listener','POST','https://elsewhere'))).status,403);
 for(const placements of [[{...layout[0],id:'request:15'}],[{...layout[0],anchor:'script'}],[{...layout[0],x:-.01}],[{...layout[0],y:1.01}],[{...layout[0],x:'0.5'}],[layout[0],layout[0]],null])assert.equal((await decorate(placements)).status,400);
 assert.equal((await decorate(layout)).status,200);
+const editFrom=(sourcePlacements,placements)=>profile.POST(action({action:'stickers',placements,sourcePlacements}));
+assert.equal((await editFrom(legacy.profile.placements,layout)).status,200,'retrying the same save is harmless');
+assert.equal((await editFrom(legacy.profile.placements,[])).status,409,'a stale copy cannot erase another tab’s decorations');
+const tag=(await profile.GET()).headers.get('X-Songbook-Profile');
+assert.ok(tag&&!tag.includes('alice'));
+as('bob');
+const previousAccount=action({action:'profile',name:'Wrong listener',theme:'ocean',featured:[]});
+previousAccount.headers.set('X-Songbook-Profile',tag);
+assert.equal((await profile.POST(previousAccount)).status,409,'a draft from a previous session cannot be saved to a different listener');
+assert.notEqual((await data()).profile.name,'Wrong listener');
+as('alice');
 assert.deepEqual((await data()).profile.placements,layout);
 assert.equal((await data()).profile.name,'Alice Bard');assert.equal((await data()).profile.theme,'ember');
 const fresh=await import(join(dir,'test.mjs')+'?sticker-restart=1');
@@ -111,7 +122,12 @@ assert.equal((await decorate([{id:'request:1',anchor:'footer',x:1,y:0}])).status
 as('alice');assert.deepEqual((await data()).profile.placements,layout,'another account cannot move my stickers');
 assert.equal((await profile.POST(action({action:'profile',name:'Alice Bard',theme:'amethyst',featured:layout.map(p=>p.id)}))).status,200);
 assert.deepEqual((await data()).profile.placements,layout,'changing colors does not reset positions');
-assert.equal((await decorate([])).status,200);assert.deepEqual((await data()).profile.placements,[]);assert.deepEqual((await data()).profile.featured,[],'removing every decoration does not recreate legacy placements');
+assert.equal((await decorate([])).status,200);
+assert.equal((await editFrom(layout,[layout[0]])).status,409,'a stale tab cannot restore deleted decorations');
+assert.equal((await profile.POST(action({action:'profile',name:'Alice Bard',theme:'amethyst',featured:layout.map(p=>p.id)}))).status,200);
+assert.deepEqual((await data()).profile.placements,[],'a theme update cannot restore an older shelf');
+console.log('PASS: account changes reject stale drafts, concurrent decoration edits retain the newest layout, and identical retries are safe.');
+assert.deepEqual((await data()).profile.placements,[]);assert.deepEqual((await data()).profile.featured,[],'removing every decoration does not recreate legacy placements');
 as('new-listener');assert.equal((await decorate([])).status,403);
 as(null);assert.equal((await decorate(layout)).status,401);assert(!('profile' in await data()));
 assert(!JSON.stringify(await (await publicCatalog.GET()).json()).includes('placements'));

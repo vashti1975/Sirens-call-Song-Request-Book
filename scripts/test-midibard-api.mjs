@@ -242,8 +242,12 @@ assert.equal((await POST(request({action:'status'}))).status,409,'an old API tab
 assert(calls.filter(call=>call.method==='POST').every(call=>/playback\/(pause|load-song)$/.test(new URL(call.url).pathname)),'automatic recovery never issues remote playback commands');
 // A refresh racing the final write of an old status poll cannot reselect API.
 await POST(request({action:'connect'}));
+// Frozen snapshots now skip the write entirely. Advance the actual clock
+// to exercise a race with a poll that really does reach its last write.
+status.playback.nowPlaying.positionMs+=250;
 beforeRun=text=>{if(text.startsWith('INSERT INTO midibard_api_playback')){beforeRun=null;sql.exec("UPDATE midibard_api_playback SET active=0 WHERE id='owner'");}};
 await POST(request({action:'status'}));assert.equal((await statement('SELECT active FROM midibard_api_playback').first()).active,0);
+assert.equal(beforeRun,null,'the racing refresh happened during the poll write');
 console.log('Passed: first-song fallback, stale-event isolation, takeover without tunnel access, stale-tab exclusion, ongoing-song deduplication, late-request preservation, pause/resume/replay and companion refresh without re-pairing.');
 // A reachable tunnel with a frozen clock must not monopolize playback.
 await POST(request({action:'connect'}));

@@ -20,11 +20,12 @@
 
 - Enable incoming-request sounds, test them and adjust volume while keeping the owner tab open.
 - See API/companion connection status next to requests and recover through the paired companion when API mode stops updating.
-- Turn Normal music, Halloween and Christmas on or off independently; previously accepted requests remain saved.
+- Choose individual genres, holiday sections and songs. Preview listener availability while keeping previously accepted requests.
 - Add/edit songs and lengths. Removal requires confirmation while retaining records needed for history/totals/rewards.
 - View pending requests oldest first, with optional requester names and timestamps. Mark played, undo the latest clear or mark an unrequested song played.
 - Phone/touch played actions ask for confirmation. Coordinated polling prevents older refreshes from clearing waiting requests during writes.
-- Open/close requests. Limit the show to one hour using played plus queued duration, including non-request songs. Missing durations pause time-limited requests until resolved.
+- Open or close requests manually. **1 Hour** counts recorded performances plus the queue, including music played before the switch was enabled. **Bows & cheers** reserves five minutes by default. Missing durations pause time-limited requests until resolved.
+- Use **Add /tell** to enter requests heard in game. The name is optional and follows the normal announcement setting. An owner-entered request gives no listener credit to the owner.
 - Start a new show with confirmation: current-show labels, queue visibility and show time reset; lifetime history and independent settings remain saved.
 - Reset lifetime totals with a separate confirmation without deleting requests, profiles, matches or the active show.
 - Pair/revoke the MidiBard companion, recover/correct filename matches and choose whether names appear in `/s` announcements.

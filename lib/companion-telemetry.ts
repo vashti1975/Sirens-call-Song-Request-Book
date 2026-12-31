@@ -14,10 +14,11 @@ export async function locationOptIn(){
  return row?.value==='on';
 }
 export async function shareCompanionLocation(){return await locationOptIn()&&await areRequestsOpen();}
-export async function setLocationOptIn(enabled:boolean){
+export async function setLocationOptIn(enabled:boolean,hide=false){
  await env.DB!.batch([
   env.DB!.prepare("INSERT INTO show_state(id,show_id) VALUES('companion-location-opt-in',?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(enabled?'on':'off'),
   env.DB!.prepare("DELETE FROM show_state WHERE id='companion-telemetry'"),
+  ...(hide?[env.DB!.prepare("DELETE FROM show_state WHERE id='playing-location'")]:[]),
  ]);
 }
 async function telemetry(){
@@ -45,14 +46,15 @@ export async function recordCompanionTelemetry(event:Event){
   if(claim?.id!==state.eventId)return;
  }
  if(!event.playing||!livePlayback(state,event.showId))return;
- const duration=seconds(event.durationSeconds,1);
  const position=seconds(event.positionSeconds,0);
+ const measured=seconds(event.durationSeconds,1);
+ const duration=measured!==null&&measured>=(position??0)?measured:null;
  const raw=typeof event.location==='string'?event.location.trim():'';
  // Only publish a matched, currently playing arrangement; casual unmatched files stay private.
  const performanceArrangement=!!state.songId&&!/\b(solo|duet|trio|quartet|quintet|sextet|septet)\b/i.test(state.fileName);
  const location=performanceArrangement&&raw.length<=120&&!/[\u0000-\u001f\u007f]/.test(raw)&&await shareCompanionLocation()?raw||null:null;
  const t:Telemetry={showId:state.showId,eventId:state.eventId,positionSeconds:position===null?null:Math.min(position,duration??86400),durationSeconds:duration,location,updatedAt:Date.now()};
- const guard="EXISTS (SELECT 1 FROM midibard_playback WHERE id='owner' AND event_id=? AND show_id=? AND playing=1) AND EXISTS (SELECT 1 FROM show_state WHERE id='current' AND show_id=?)";
+ const guard="EXISTS (SELECT 1 FROM midibard_playback WHERE id='owner' AND event_id=? AND show_id=? AND playing=1) AND COALESCE((SELECT show_id FROM show_state WHERE id='current'),'initial')=?";
  const args=[state.eventId,state.showId,state.showId];
  await env.DB!.batch([
   env.DB!.prepare("INSERT INTO show_state(id,show_id) SELECT 'companion-telemetry',? WHERE "+guard+" ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id").bind(JSON.stringify(t),...args),

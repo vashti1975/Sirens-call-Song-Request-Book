@@ -64,11 +64,11 @@ export async function callMidiBard(connection:ApiConnection,path:string,body?:ob
  try{return await response.json();}catch{const target=new URL(path,connection.url).pathname==='/api/v1/playlist'?'playlist':'API';throw new MidiBardApiError(`MidiBard returned unreadable ${target} data${response.headers.get('Content-Type')?.includes('text/html')?' (a web page instead of song data)':''}. Retry the request; you do not need to play each song.`);}
 }
 
-export type ApiPlaybackMemory={remoteId:string|null;eventId:string|null;state:string;positionMs:number;showId:string;source:string;active:number};
-export function apiPlaybackTransition(previous:ApiPlaybackMemory,status:ApiStatus){
+export type ApiPlaybackMemory={fileName?:string|null;remoteId:string|null;eventId:string|null;state:string;positionMs:number;showId:string;source:string;active:number};
+export function apiPlaybackTransition(previous:ApiPlaybackMemory,status:ApiStatus,fileChanged=false){
  const current=status.playback.nowPlaying,playing=status.playback.state==='playing';
  const rewind=!!current&&previous.positionMs>3000&&current.positionMs<3000&&current.positionMs<previous.positionMs-3000;
- const newStart=playing&&!!current&&(current.playbackId!==previous.remoteId||['idle','completed','ready'].includes(previous.state)||rewind);
+ const newStart=playing&&!!current&&(fileChanged||current.playbackId!==previous.remoteId||['idle','completed','ready'].includes(previous.state)||rewind);
  // A null eventId is the baseline taken while connecting during a song.
  return {current,playing,newStart,send:!!current&&(newStart||!!previous.eventId&&current.playbackId===previous.remoteId)};
 }

@@ -16,7 +16,7 @@ export async function restorePlaybackForRefresh(eventId:string,showId:string,pla
  const state=await playbackState();
  const song=(await catalog()).find(s=>s.id===event.songId);
  const announcement=state?.eventId===eventId&&state.showId===showId?state.announcement:null;
- await env.DB!.prepare("INSERT INTO midibard_playback (id,show_id,event_id,song_id,file_name,announcement,playing,updated_at) SELECT 'owner',?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM midibard_connection_refresh WHERE id='owner' AND requested_at=? AND confirmed_at IS NULL) AND EXISTS (SELECT 1 FROM show_state WHERE id='current' AND show_id=?) AND ?=(SELECT id FROM midibard_events WHERE show_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id,event_id=excluded.event_id,song_id=excluded.song_id,file_name=excluded.file_name,announcement=excluded.announcement,playing=excluded.playing,updated_at=excluded.updated_at").bind(showId,eventId,song?.id||null,event.file,announcement,playing?1:0,now,requestedAt,showId,eventId,showId).run();
+ await env.DB!.prepare("INSERT INTO midibard_playback (id,show_id,event_id,song_id,file_name,announcement,playing,updated_at) SELECT 'owner',?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM midibard_connection_refresh WHERE id='owner' AND requested_at=? AND confirmed_at IS NULL) AND COALESCE((SELECT show_id FROM show_state WHERE id='current'),'initial')=? AND ?=(SELECT id FROM midibard_events WHERE show_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id,event_id=excluded.event_id,song_id=excluded.song_id,file_name=excluded.file_name,announcement=excluded.announcement,playing=excluded.playing,updated_at=excluded.updated_at").bind(showId,eventId,song?.id||null,event.file,announcement,playing?1:0,now,requestedAt,showId,eventId,showId).run();
  const saved=await playbackState();
  return saved?.eventId===eventId&&saved.showId===showId?saved:null;
 }
@@ -37,10 +37,10 @@ export async function waitingForSong(song:Song,songs:Song[],showId:string,cutoff
  const ids=songs.filter(s=>songKey(s)===songKey(song)).map(s=>s.id);
  return (await env.DB!.prepare(`SELECT requester_name AS requesterName FROM listener_requests WHERE show_id=? AND played_at IS NULL AND created_at<=? AND song_id IN (${ids.map(()=>'?').join(',')}) ORDER BY created_at,id`).bind(showId,cutoff,...ids).all<{requesterName:string|null}>()).results;
 }
-export async function matchCurrentPlayback(song:Song,songs:Song[],eventId:string,showId:string){
- const state=await playbackState();if(!state||state.eventId!==eventId||state.showId!==showId)return;
- const announcement=state.announcement||announcementText(song,await waitingForSong(song,songs,showId,Date.now()),await includeRequesterNamesInSay());
- await env.DB!.prepare("UPDATE midibard_playback SET song_id=?,announcement=? WHERE id='owner' AND event_id=? AND show_id=?").bind(song.id,announcement,eventId,showId).run();
+export async function matchingPlaybackStatements(song:Song,songs:Song[],eventId:string,showId:string,cutoff:number){
+ const state=await playbackState();if(!state||state.eventId!==eventId||state.showId!==showId)return [];
+ const announcement=announcementText(song,await waitingForSong(song,songs,showId,cutoff),await includeRequesterNamesInSay());
+ return [env.DB!.prepare("UPDATE midibard_playback SET song_id=?,announcement=? WHERE id='owner' AND event_id=? AND show_id=? AND song_id IS NULL").bind(song.id,announcement,eventId,showId)];
 }
 
 // Enforce the latest switch even for an already prepared event or a retry.

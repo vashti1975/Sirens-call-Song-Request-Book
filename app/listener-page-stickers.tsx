@@ -15,6 +15,7 @@ export default function ListenerPageStickers({data,pageRef,request,busy,onAction
  const [geometry,setGeometry]=useState<Geometry>({width:0,height:0,gutter:100,mobile:false,boxes:{}});
  const [preview,setPreview]=useState<{id:string;left:number;top:number}|null>(null);
  const drag=useRef<Drag|null>(null),frame=useRef<number|null>(null),toolsRef=useRef<HTMLElement>(null),saving=useRef(false),ignoreClickUntil=useRef(0);
+ const sourcePlacements=useRef<StickerPlacement[]>([]);
  const profile=data?.enabled?data.profile:undefined;
  const {appearance}=useAppearance();
  const placements=(editing?draft:profile?.placements||[]).filter(p=>p.id!=="music-notes"),awards=data?.awards||[];
@@ -40,7 +41,10 @@ export default function ListenerPageStickers({data,pageRef,request,busy,onAction
  }
  useEffect(()=>{
   if(!request||!profile)return;
-  if(!editing)setDraft(profile.placements.filter(p=>p.id!=="music-notes"));
+  if(!editing){
+   sourcePlacements.current=structuredClone(profile.placements);
+   setDraft(profile.placements.filter(p=>p.id!=="music-notes"));
+  }
   setEditing(true);setSelected(request.id);setError('');
  },[request?.serial]);
  useEffect(()=>{
@@ -110,7 +114,7 @@ export default function ListenerPageStickers({data,pageRef,request,busy,onAction
  }
  async function save(){
   if(busy||saving.current)return;saving.current=true;setError('');
-  try{if(await onAction({action:'stickers',placements:draft.map(toPage)})){setEditing(false);setSelected(null);}else setError('Your stickers could not be saved. Try again.');}finally{saving.current=false;}
+  try{if(await onAction({action:'stickers',placements:draft.map(toPage),sourcePlacements:sourcePlacements.current})){setEditing(false);setSelected(null);}else setError('Save not confirmed. Retry if you lost your connection. If another tab changed your decorations, cancel and reopen placement tools.');}finally{saving.current=false;}
  }
  if(!profile)return null;
  const available=awards;

@@ -10,9 +10,9 @@ import { z } from 'zod';
 const sql=new DatabaseSync(':memory:');
 for(const migration of fs.readdirSync('drizzle').filter(name=>name.endsWith('.sql')).sort())sql.exec(fs.readFileSync('drizzle/'+migration,'utf8'));
 let beforeRequestInsert;
-const DB={async batch(items){sql.exec("BEGIN");try{const results=[];for(const item of items)results.push(await item.run());sql.exec("COMMIT");return results;}catch(error){sql.exec("ROLLBACK");throw error;}},prepare(query){let args=[];return {bind(...a){args=a;return this;},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)||null},async run(){if(beforeRequestInsert&&query.startsWith("INSERT OR IGNORE INTO listener_requests")){const action=beforeRequestInsert;beforeRequestInsert=undefined;action();}return sql.prepare(query).run(...args)}}}};
+const DB={async batch(items){sql.exec("BEGIN");try{const results=[];for(const item of items)results.push(await item.run());sql.exec("COMMIT");return results;}catch(error){sql.exec("ROLLBACK");throw error;}},prepare(query){let args=[];return {bind(...a){args=a;return this;},async all(){return {results:sql.prepare(query).all(...args)}},async first(){return sql.prepare(query).get(...args)||null},async run(){if(beforeRequestInsert&&query.startsWith("INSERT OR IGNORE INTO listener_requests")){const action=beforeRequestInsert;beforeRequestInsert=undefined;action();}if(/^\s*SELECT/i.test(query))return this.all();const info=sql.prepare(query).run(...args);return {...info,meta:info}}}}};
 let user=null;const env={DB,SONGBOOK_OWNER_EMAIL:'owner@example.test'};
-const ctx=vm.createContext({Response,Request,URL,crypto,console,Date,Map,Set,TextEncoder});const modules=new Map();
+const ctx=vm.createContext({Response,Request,URL,crypto,console,Date,Map,Set,TextEncoder,setTimeout,clearTimeout});const modules=new Map();
 function synthetic(name,values){const m=new vm.SyntheticModule(Object.keys(values),function(){for(const [k,v] of Object.entries(values))this.setExport(k,v)},{context:ctx,identifier:name});modules.set(name,m);return m;}
 synthetic('node:async_hooks',{AsyncLocalStorage});synthetic('cloudflare:workers',{env});synthetic('zod',{z});synthetic('auth',{getChatGPTUser:async()=>user});
 async function load(file){file=path.resolve(file);if(modules.has(file))return modules.get(file);const code=ts.transpileModule(fixtureSongsSource(fs.readFileSync(file,'utf8')),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;const m=new vm.SourceTextModule(code,{context:ctx,identifier:file});modules.set(file,m);return m;}
@@ -156,7 +156,9 @@ data=await (await manage.namespace.GET()).json();
 assert.equal(data.queue.length,4);assert.equal(data.queue.find(r=>r.id===namedId).requesterName,'Example Bard');assert.equal(data.queue.find(r=>r.id===secondId).requesterName,'Another Bard');
 assert.equal(data.queue.find(r=>r.id===blankId).requesterName,null);assert.equal(data.queue.find(r=>r.id===omittedId).requesterName,null);
 const nameRetry=req('/api/request',{id:namedId,songId:original.id,requesterName:'Replacement'});nameRetry.headers.set('Cookie',namedCookie);
-assert.equal((await request.namespace.POST(nameRetry)).status,200);
+assert.equal((await request.namespace.POST(nameRetry)).status,409,"a changed name cannot be falsely confirmed");
+const exactRetry=req('/api/request',{id:namedId,songId:original.id,requesterName:'Example Bard'});exactRetry.headers.set('Cookie',namedCookie);
+assert.equal((await request.namespace.POST(exactRetry)).status,200,"a matching retry remains safe");
 assert.equal((await (await manage.namespace.GET()).json()).queue.length,4);
 assert.equal(sql.prepare('SELECT requester_name FROM listener_requests WHERE id=?').get(namedId).requester_name,'Example Bard');
 assert.equal((await request.namespace.POST(req('/api/request',{id:crypto.randomUUID(),songId:original.id,requesterName:'x'.repeat(81)}))).status,400);
@@ -296,3 +298,50 @@ const normalRaceId=crypto.randomUUID();assert.equal((await request.namespace.POS
 await manage.namespace.PATCH(patch({action:'set-holiday',holiday:'Normal music',enabled:true}));
 assert.equal((await request.namespace.POST(req('/api/request',{id:crypto.randomUUID(),songId:original.id}))).status,200);
 console.log('PASS: normal music defaults on, independently hides and blocks requests, preserves owner catalog, survives reset, handles concurrent disable and reopens.');
+
+// Delivery can be interrupted after the write or in the middle of a batch.
+const submitSong=async body=>manage.namespace.POST(req('/api/manage',body));
+const createInput={creationId:crypto.randomUUID(),title:'Recovery check',artist:'Test fixtures',set:'Game',durationSeconds:123};
+sql.exec("CREATE TRIGGER fail_timing BEFORE INSERT ON song_durations BEGIN SELECT RAISE(ABORT,'test timing interruption'); END;");
+await assert.rejects(submitSong(createInput),/test timing interruption/);
+assert.equal(sql.prepare('SELECT 1 FROM song_edits WHERE id=?').get(createInput.creationId),undefined);
+sql.exec('DROP TRIGGER fail_timing');
+for(let i=0;i<2;i++)assert.equal((await (await submitSong(createInput)).json()).id,createInput.creationId);
+const listing=()=>sql.prepare('SELECT title, seconds FROM song_edits JOIN song_durations ON song_id=id WHERE id=?').get(createInput.creationId);
+assert.equal(listing().seconds,123);
+assert.equal((await submitSong({...createInput,id:createInput.creationId,title:'Updated title',durationSeconds:151})).status,200);
+assert.equal((await submitSong(createInput)).status,409);
+assert.equal(listing().title,'Updated title');
+assert.equal(listing().seconds,151);
+const untimed={...createInput,title:'Updated title',creationId:crypto.randomUUID(),durationSeconds:null};
+assert.equal((await submitSong(untimed)).status,200);
+assert.equal(listing().seconds,151,'an untimed copy cannot erase the timed original');
+console.log('PASS: song and length commit together, retries preserve later edits and known lengths.');
+
+const changeSection=async(holiday,enabled,extra={})=>{
+ const response=await manage.namespace.PATCH(patch({action:'set-holiday',holiday,enabled,...extra}));
+ assert.equal(response.status,200);
+ return (await response.json()).holidays;
+};
+const regular=['Anime','Disney','Final Fantasy','Game','Movies','Rock/Metal','Pop/Soft Rock','Country'];
+for(const [n,section] of regular.entries()){
+ assert.equal((await submitSong({title:'Section '+n,artist:'Test fixtures',set:section})).status,200);
+}
+await changeSection('Christmas',true);
+for(const [n,section] of regular.entries()){
+ await changeSection('Normal music',false);
+ const states=await changeSection(section,true,n%2?{onlyRegular:true}:{});
+ assert.equal(states['Normal music'],true);
+ assert.deepEqual(regular.filter(key=>states[key]),[section]);
+ const list=(await (await cat.namespace.GET()).json()).songs;
+ assert(list.some(song=>song.set==='Christmas'));
+ assert.deepEqual([...new Set(list.filter(song=>regular.includes(song.set)).map(song=>song.set))],[section]);
+}
+await changeSection('Game',true);
+const hideSong=enabled=>manage.namespace.PATCH(patch({action:'set-song-availability',songId:createInput.creationId,enabled}));
+assert.equal((await hideSong(false)).status,200);
+assert(!(await (await cat.namespace.GET()).json()).songs.some(song=>song.id===createInput.creationId));
+assert.equal((await request.namespace.POST(req('/api/request',{id:crypto.randomUUID(),songId:createInput.creationId}))).status,409);
+assert.equal((await hideSong(true)).status,200);
+assert((await (await cat.namespace.GET()).json()).songs.some(song=>song.id===createInput.creationId));
+console.log('PASS: enabling one genre from a paused mix makes only that genre available, retains holidays and respects per-song controls.');

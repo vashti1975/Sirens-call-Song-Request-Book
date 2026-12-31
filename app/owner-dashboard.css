@@ -361,3 +361,10 @@ html:has(.owner-dashboard){scrollbar-gutter:stable}
 .owner-dashboard .owner-topbar .owner-passport-link{color:var(--console-violet);border-color:var(--console-edge);background:color-mix(in srgb,var(--console-violet) 8%,var(--console-surface))}
 .owner-dashboard .topbar-actions :is(button,a):focus-visible{outline:2px solid var(--console-accent);outline-offset:2px}
 .owner-dashboard .topbar-actions :is(.edit-button,.request-link):hover{border-color:var(--console-accent)}
+
+.edit-cell button[role="switch"]{margin:0 6px 4px 0;min-height:36px}.edit-cell button[role="switch"][aria-checked="false"],.holiday-controls button[aria-checked="false"]{border-color:#d69397;color:#ffc1c1}.edit-cell button[role="switch"][aria-checked="true"]{border-color:#55d9c1;color:#8ff0dc}
+.owner-dashboard .music-preview{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 6px;color:#d5cee5;font-size:12px;line-height:1.45;margin:0 0 9px}
+.owner-dashboard .music-preview a{color:#9cebd9;text-decoration:underline}
+.owner-dashboard .music-preview small{font:inherit;flex-basis:100%}
+.owner-dashboard .show-time-summary .show-buffer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 6px;font-size:14px;color:#e9e1fa}
+.owner-dashboard .show-time-summary .show-buffer select{width:auto;min-width:94px;padding:5px 8px;min-height:34px;border-radius:8px;border:1px solid #678880;color:#b9efdf;background:#191c31;font:inherit}

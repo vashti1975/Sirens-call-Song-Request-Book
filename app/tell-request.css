@@ -1,0 +1,38 @@
+.owner-dashboard .queue-actions .tell-add{color:#b4f1e9;border-color:#5daba3;background:#1e3a41}
+.owner-dashboard .queue-actions .tell-add:hover{background:#2f5258}
+.owner-dashboard .tell-badge{display:inline-block;color:#bfece8;background:#234349;border:1px solid #467779;border-radius:5px;padding:0 5px;font-size:12px;white-space:nowrap}
+.owner-dashboard .tell-confirm{margin:6px 0;color:#a4eadf;overflow-wrap:anywhere;font-size:13px}
+.owner-dashboard .modal-dialog:has(.tell-form){width:min(480px,calc(100% - 22px));padding:20px;max-height:calc(100dvh - 24px)}
+.tell-form .tell-heading,.tell-form .tell-heading h2,.tell-form .tell-budget{display:flex;align-items:center;gap:8px}
+.tell-form .tell-heading{justify-content:space-between}
+.tell-form .tell-heading h2{line-height:1.25;font-family:inherit;font-size:20px;font-weight:650;color:#eee6ff;margin:0}
+.tell-form .tell-heading svg{flex-shrink:0;color:#bfa1ef}
+.tell-form .tell-heading button{display:grid;place-items:center;width:34px;height:34px;border:1px solid #72698c;border-radius:8px}
+.tell-form .tell-budget{margin-top:6px;font-size:13px;color:#a3e7df;font-variant-numeric:tabular-nums}
+.tell-form label{margin:14px 0 8px;font-size:14px;gap:5px}
+.tell-form input{width:100%;min-width:0}
+.tell-form .tell-search{position:relative}
+.tell-form .tell-search svg{position:absolute;bottom:14px;left:13px;color:#c3badf;pointer-events:none}
+.tell-form .tell-search input{padding-left:38px;height:45px}
+.tell-form .tell-results{max-height:min(310px,43dvh);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.tell-form .tell-row{display:flex;justify-content:space-between;width:100%;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;text-align:left}
+.tell-form .tell-row>span{display:grid;gap:2px;color:#f5f1ff;min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
+.tell-form .tell-row>span+span{flex:none;text-align:right;font-variant-numeric:tabular-nums;color:#ade3de;font-size:13px}
+.tell-form .tell-row small{font-size:12px;color:#cbc5e1}
+.tell-form .tell-row:disabled{opacity:.78;cursor:default}
+.tell-form .tell-row .tell-reason{color:#ffccac}
+.tell-form .tell-row:nth-child(odd){background:#17192e66}
+.tell-form button.tell-row:enabled:hover,.tell-form button.tell-row:focus-visible{background:#32485a}
+.tell-form .tell-selection{background:#17192e99;border:1px solid #676481;margin-top:14px}
+.tell-form .tell-selection button{font-size:14px;color:#a8e1da;text-decoration:underline}
+.tell-form button:focus-visible{outline:2px solid #a0e5dc;outline-offset:-2px}
+.tell-form p,.tell-form #tell-credit{margin:7px 0;font-size:13px;line-height:1.45;color:#ced2e6}
+.tell-form .tell-warning,.tell-form .tell-history{color:#ffdcaa}
+.tell-form .editor-actions{margin-top:14px;gap:10px}
+.tell-form .editor-actions button{font-size:14px;min-height:40px}
+@media(max-width:480px){
+ .owner-dashboard .modal-dialog:has(.tell-form){padding:13px}
+ .tell-form .tell-heading h2{font-size:17px}
+ .tell-form .editor-actions>button{flex:1 1 auto;padding:9px}
+ .tell-form .tell-row{padding:9px 5px}
+}

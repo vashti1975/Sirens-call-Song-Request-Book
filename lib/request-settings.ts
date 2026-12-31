@@ -1,5 +1,13 @@
 import { env } from "cloudflare:workers";
 
+// All manually entered tells share one source, outside the UUID cookie space.
+// A character name is display credit only, never a listener identity.
+export const tellVisitor = "owner:tell";
+
+// A removal retains past requests for history. A removed song has no
+// queue controls, so it must never block the next performance.
+export const pendingRequestsCondition = "show_id=? AND played_at IS NULL AND NOT EXISTS(SELECT 1 FROM song_edits e WHERE e.id=listener_requests.song_id AND e.removed_at IS NOT NULL)";
+
 // Kept separate from the current show so a list reset cannot reopen requests.
 export const requestsOpenCondition = "COALESCE((SELECT show_id FROM show_state WHERE id='requests-open'),'open')='open'";
 

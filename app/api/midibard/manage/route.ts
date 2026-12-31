@@ -1,16 +1,44 @@
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
-import { syncTables,hashToken,fileKey,recordPlay,matchSong,automaticMatchStatement,connectionRefreshState } from '../../../../lib/midibard';
+import { syncTables,hashToken,fileKey,playStatements,matchSong,automaticMatchStatement,connectionRefreshState } from '../../../../lib/midibard';
 import { catalog } from '../../../../lib/catalog';
-import { matchCurrentPlayback } from '../../../../lib/playback';
+import { matchingPlaybackStatements } from '../../../../lib/playback';
 import { currentShow,songKey } from '../../../../lib/show';
 import { isOwner,sameOrigin,privateHeaders as headers } from '../../../../lib/owner';
 export const dynamic='force-dynamic';
+type DetectedEvent={id:string;file:string;createdAt:number};
+async function unmatchedForShow(showId:string){
+ return (await env.DB!.prepare('SELECT id,file_name AS file,created_at AS createdAt FROM midibard_events WHERE song_id IS NULL AND show_id=? ORDER BY created_at DESC,rowid DESC').bind(showId).all<DetectedEvent>()).results;
+}
+
+// Unlink only the current show's affected performances. Recover requests covered
+// by another play at its actual time, and reopen those with no replacement.
+async function resetPlayStatements(showId:string,songId:string,affected:DetectedEvent[]){
+ if(!affected.length)return [];
+ const songs=await catalog({includeRemoved:true}),song=songs.find(s=>s.id===songId);
+ const ids=song?songs.filter(s=>songKey(s)===songKey(song)).map(s=>s.id):[songId];
+ const slots=ids.map(()=>'?').join(','),events=affected.map(e=>e.id),marks=events.map(()=>'?').join(',');
+ const plays=`SELECT created_at AS ts FROM midibard_events WHERE show_id=? AND song_id IN (${slots})
+  UNION ALL SELECT created_at FROM show_manual_plays WHERE show_id=? AND song_id IN (${slots})`;
+ const args=[showId,...ids,showId,...ids];
+ return [
+  env.DB!.prepare(`UPDATE midibard_events SET song_id=NULL WHERE show_id=? AND song_id=? AND id IN (${marks})`).bind(showId,songId,...events),
+  env.DB!.prepare(`UPDATE midibard_connection SET last_match=NULL WHERE id='owner' AND EXISTS
+   (SELECT 1 FROM midibard_playback WHERE id='owner' AND show_id=? AND event_id IN (${marks}))`).bind(showId,...events),
+  env.DB!.prepare(`UPDATE midibard_playback SET song_id=NULL,announcement=NULL WHERE show_id=? AND event_id IN (${marks})`).bind(showId,...events),
+  env.DB!.prepare(`UPDATE listener_requests SET played_at=(SELECT MIN(ts) FROM (${plays}) WHERE ts>=listener_requests.created_at)
+   WHERE show_id=? AND song_id IN (${slots}) AND played_at IN (${marks})`).bind(...args,showId,...ids,...affected.map(e=>e.createdAt)),
+  // Keep real plays, older history and all previously earned listener credit.
+  env.DB!.prepare(`DELETE FROM show_plays WHERE show_id=? AND song_id IN (${slots}) AND id=show_id||':'||song_id
+   AND NOT EXISTS (${plays})
+   AND NOT EXISTS (SELECT 1 FROM listener_requests WHERE show_id=? AND song_id IN (${slots}) AND played_at IS NOT NULL)`).bind(showId,...ids,...args,showId,...ids),
+ ];
+}
 export async function GET(){
  if(!await isOwner())return Response.json({error:'Owner required'},{status:403,headers});
  await syncTables();
  const showId=await currentShow();
- const {results:unmatchedEvents}=await env.DB!.prepare('SELECT id,file_name AS file FROM midibard_events WHERE song_id IS NULL AND show_id=? ORDER BY created_at DESC').bind(showId).all<{id:string;file:string}>();
+ const unmatchedEvents=await unmatchedForShow(showId);
  const songs=await catalog();
  const readAliases=async()=>(await env.DB!.prepare('SELECT file_key AS fileKey,song_id AS songId FROM midibard_aliases ORDER BY file_key').all<{fileKey:string;songId:string}>()).results;
  let aliases=await readAliases();
@@ -37,13 +65,15 @@ export async function GET(){
   if(ignoredKeys.has(key))continue;
   const song=resetKeys.has(key)?undefined:matchSong(event.file,songs,savedByFile.get(key));
   if(song){
-   await matchCurrentPlayback(song,songs,event.id,showId);
-   await recordPlay(song,showId);
-   await env.DB!.prepare('UPDATE midibard_events SET song_id=? WHERE id=? AND show_id=?').bind(song.id,event.id,showId).run();
-   await env.DB!.prepare("UPDATE midibard_connection SET last_match=? WHERE id='owner' AND last_file=?").bind(song.title,event.file).run();
+   await env.DB!.batch([
+    ...await matchingPlaybackStatements(song,songs,event.id,showId,event.createdAt),
+    ...await playStatements(song,showId,event.createdAt),
+    env.DB!.prepare('UPDATE midibard_events SET song_id=? WHERE id=? AND show_id=? AND song_id IS NULL').bind(song.id,event.id,showId),
+    env.DB!.prepare("UPDATE midibard_connection SET last_match=? WHERE id='owner' AND last_file=?").bind(song.title,event.file),
+   ]);
   }else stillUnmatched.push(event);
  }
- const unmatched=[...new Map(stillUnmatched.map(e=>[fileKey(e.file),e])).values()].slice(0,30);
+ const unmatched=[...new Map(stillUnmatched.map(e=>[fileKey(e.file),{id:e.id,file:e.file}])).values()].slice(0,30);
  const matches=aliases.filter(a=>!ignoredKeys.has(a.fileKey)).map(a=>({...a,file:files.find(e=>fileKey(e.file)===a.fileKey)?.file||a.fileKey}));
  const matchedKeys=new Set(matches.flatMap(a=>{const song=songs.find(s=>s.id===a.songId);return song?[songKey(song)]:[];}));
  const matchedSongCount=songs.filter(s=>matchedKeys.has(songKey(s))).length;
@@ -58,6 +88,7 @@ export async function POST(request:Request){
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(n=>n.toString(16).padStart(2,'0')).join('');
   await env.DB!.batch([
    env.DB!.prepare("INSERT INTO midibard_connection (id,token_hash) VALUES ('owner',?) ON CONFLICT(id) DO UPDATE SET token_hash=excluded.token_hash,last_seen=NULL,last_file=NULL,last_match=NULL").bind(await hashToken(token)),
+   env.DB!.prepare("DELETE FROM midibard_companion_health WHERE id='owner'"),
    env.DB!.prepare("DELETE FROM midibard_connection_refresh WHERE id='owner'"),
   ]);
   return Response.json({token},{headers});
@@ -75,7 +106,12 @@ export async function POST(request:Request){
   return Response.json({ok:true},{headers});
  }
  if(z.object({action:z.literal('disconnect')}).safeParse(raw).success){
-  await env.DB!.batch([env.DB!.prepare("UPDATE midibard_connection SET token_hash=NULL WHERE id='owner'"),env.DB!.prepare("UPDATE midibard_playback SET playing=0 WHERE id='owner'"),env.DB!.prepare("DELETE FROM midibard_connection_refresh WHERE id='owner'")]);
+  await env.DB!.batch([
+   env.DB!.prepare("UPDATE midibard_connection SET token_hash=NULL WHERE id='owner'"),
+   env.DB!.prepare("UPDATE midibard_playback SET playing=0 WHERE id='owner' AND NOT EXISTS (SELECT 1 FROM midibard_api_playback WHERE id='owner' AND active=1)"),
+   env.DB!.prepare("DELETE FROM midibard_companion_health WHERE id='owner'"),
+   env.DB!.prepare("DELETE FROM midibard_connection_refresh WHERE id='owner'"),
+  ]);
   return Response.json({ok:true},{headers});
  }
  const ignore=z.object({action:z.literal('ignore'),id:z.string().uuid()}).safeParse(raw);
@@ -105,29 +141,34 @@ export async function POST(request:Request){
   const mapping=await env.DB!.prepare('SELECT song_id AS songId FROM midibard_aliases WHERE file_key=?').bind(reset.data.fileKey).first<{songId:string}>();
   if(!mapping)return Response.json({error:'Saved match not found'},{status:404,headers});
   const showId=await currentShow();
-  const {results:events}=await env.DB!.prepare('SELECT id,file_name AS file FROM midibard_events WHERE song_id=? AND show_id=?').bind(mapping.songId,showId).all<{id:string;file:string}>();
+  const {results:events}=await env.DB!.prepare('SELECT id,file_name AS file,created_at AS createdAt FROM midibard_events WHERE song_id=? AND show_id=?').bind(mapping.songId,showId).all<DetectedEvent>();
   const affected=events.filter(e=>fileKey(e.file)===reset.data.fileKey);
   await env.DB!.batch([
    env.DB!.prepare('INSERT OR IGNORE INTO midibard_match_resets (file_key) VALUES (?)').bind(reset.data.fileKey),
    env.DB!.prepare('DELETE FROM midibard_aliases WHERE file_key=?').bind(reset.data.fileKey),
-   ...affected.map(e=>env.DB!.prepare('UPDATE midibard_events SET song_id=NULL WHERE id=?').bind(e.id)),
+   ...await resetPlayStatements(showId,mapping.songId,affected),
   ]);
   return Response.json({ok:true},{headers});
  }
  const parsed=z.object({action:z.literal('match'),id:z.string().uuid(),songId:z.string().max(100)}).safeParse(raw);
  if(!parsed.success)return Response.json({error:'Invalid request'},{status:400,headers});
- const event=await env.DB!.prepare('SELECT file_name AS file,show_id AS showId FROM midibard_events WHERE id=? AND show_id=?').bind(parsed.data.id,await currentShow()).first<{file:string;showId:string}>();
- const song=(await catalog()).find(s=>s.id===parsed.data.songId);
+ const showId=await currentShow(),songs=await catalog();
+ const event=await env.DB!.prepare('SELECT file_name AS file,song_id AS songId FROM midibard_events WHERE id=? AND show_id=?').bind(parsed.data.id,showId).first<{file:string;songId:string|null}>();
+ const song=songs.find(s=>s.id===parsed.data.songId);
  if(!song||!event)return Response.json({error:'Song or event not found'},{status:404,headers});
- const {results:pending}=await env.DB!.prepare('SELECT id,file_name AS file FROM midibard_events WHERE show_id=? AND song_id IS NULL').bind(event.showId).all<{id:string;file:string}>();
- const matchingIds=new Set([parsed.data.id,...pending.filter(e=>fileKey(e.file)===fileKey(event.file)).map(e=>e.id)]);
+ if(event.songId===song.id)return Response.json({ok:true},{headers});
+ const matches=(await unmatchedForShow(showId)).filter(e=>fileKey(e.file)===fileKey(event.file));
+ if(!matches.some(e=>e.id===parsed.data.id))return Response.json({error:'Match changed. Refresh and reset the saved match first.'},{status:409,headers});
+ // A delayed correction must not consume requests placed after the last performance.
+ const latest=matches[0];
  await env.DB!.batch([
   env.DB!.prepare('DELETE FROM midibard_ignored_files WHERE file_key=?').bind(fileKey(event.file)),
   env.DB!.prepare('DELETE FROM midibard_match_resets WHERE file_key=?').bind(fileKey(event.file)),
   env.DB!.prepare('INSERT INTO midibard_aliases (file_key,song_id) VALUES (?,?) ON CONFLICT(file_key) DO UPDATE SET song_id=excluded.song_id').bind(fileKey(event.file),song.id),
-  ...Array.from(matchingIds,id=>env.DB!.prepare('UPDATE midibard_events SET song_id=? WHERE id=?').bind(song.id,id)),
+  ...await matchingPlaybackStatements(song,songs,latest.id,showId,latest.createdAt),
+  ...await playStatements(song,showId,latest.createdAt),
+  ...matches.map(e=>env.DB!.prepare('UPDATE midibard_events SET song_id=? WHERE id=? AND show_id=? AND song_id IS NULL').bind(song.id,e.id,showId)),
+  env.DB!.prepare("UPDATE midibard_connection SET last_match=? WHERE id='owner' AND last_file=?").bind(song.title,latest.file),
  ]);
- await matchCurrentPlayback(song,await catalog(),parsed.data.id,event.showId);
- await recordPlay(song,event.showId);
  return Response.json({ok:true},{headers});
 }

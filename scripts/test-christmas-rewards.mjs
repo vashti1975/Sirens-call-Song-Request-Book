@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const sql=new DatabaseSync(':memory:');
 for(const name of readdirSync('drizzle').filter(n=>n.endsWith('.sql')).sort())sql.exec(readFileSync('drizzle/'+name,'utf8'));
 sql.exec("INSERT INTO show_state(id,show_id) VALUES('listener-rewards','on')");
-function statement(text,args=[]){return {bind(...v){return statement(text,v);},async run(){return sql.prepare(text).run(...args);},async first(){return sql.prepare(text).get(...args)||null;},async all(){return {results:sql.prepare(text).all(...args)};}};}
+function statement(text,args=[]){return {bind(...v){return statement(text,v);},async run(){const info=sql.prepare(text).run(...args);return {...info,meta:info};},async first(){return sql.prepare(text).get(...args)||null;},async all(){return {results:sql.prepare(text).all(...args)};}};}
 globalThis.TEST_ENV={SONGBOOK_OWNER_EMAIL:'owner@example.test',DB:{prepare:statement,async batch(items){return Promise.all(items.map(item=>item.run()));}}};
 globalThis.TEST_USER={userId:'collector',email:'collector@example.test'};
 const dir=mkdtempSync(join(tmpdir(),'christmas-rewards-'));

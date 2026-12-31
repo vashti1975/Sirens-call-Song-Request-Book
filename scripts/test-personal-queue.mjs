@@ -34,6 +34,14 @@ try{
  as('alice');let result=await read();
  assert.deepEqual(result.entries.map(entry=>[entry.id,entry.position,entry.requests,entry.minimumWaitSeconds,entry.maximumWaitSeconds]),[['alice-a',1,1,60,60],['alice-b',2,2,240,240]],'same-song requests share one position and reserve one performance');
  assert(!JSON.stringify(result).includes('PRIVATE NAME'));assert(!JSON.stringify(result).includes('guest-c'));assert(!JSON.stringify(result).includes('bob-b'));assert(!JSON.stringify(result).includes(visitor));
+ const prepare=globalThis.TEST_ENV.DB.prepare;
+ try{
+  globalThis.TEST_ENV.DB.prepare=query=>{
+   if(query.includes('p.position_ms AS positionMs'))throw Error('optional API clock offline');
+   return prepare(query);
+  };
+  assert.deepEqual((await read()).entries.map(entry=>[entry.position,entry.minimumWaitSeconds]),[[1,null],[2,null]],'queue positions remain available when the API clock fails');
+ }finally{globalThis.TEST_ENV.DB.prepare=prepare;}
  const headers=(await get()).headers;assert.match(headers.get('cache-control'),/private, no-store/);assert.match(headers.get('vary'),/Cookie/);
  as(null);assert.deepEqual(await read(),{entries:[]});assert.deepEqual(await (await get('','?userId=alice')).json(),{entries:[]},'query parameters cannot select another listener');
  result=await read(visitor);assert.equal(result.entries.length,1);assert.equal(result.entries[0].id,'guest-c');assert.equal(result.entries[0].position,3);assert.equal(result.entries[0].minimumWaitSeconds,480);
@@ -50,6 +58,11 @@ try{
  const bad=await companion.GET(new Request('https://test/api/midibard',{headers:{Authorization:'Bearer '+'b'.repeat(64)}}));assert.equal(bad.status,401);assert.equal(sql.prepare('SELECT COUNT(*) AS n FROM midibard_companion_health').get().n,0);
  assert.equal((await companion.GET(new Request('https://test/api/midibard',{headers:{Authorization:'Bearer '+token}}))).status,200);assert.equal((await readConnectionState()).label,'Companion connected');
  result=await read();assert.deepEqual(result.entries.map(entry=>[entry.minimumWaitSeconds,entry.maximumWaitSeconds]),[[0,120],[180,300]],'without exact companion progress a bounded range includes the current song');
+ sql.prepare("UPDATE midibard_playback SET playing=0").run();
+ assert.deepEqual((await read()).entries.map(entry=>entry.minimumWaitSeconds),[0,180],'a confirmed companion stop restores the next estimate');
+ sql.prepare("INSERT INTO show_manual_plays VALUES(?,?,?,?)").run(crypto.randomUUID(),'queue-show',a.id,now);
+ assert.deepEqual((await read()).entries.map(entry=>[entry.id,entry.position,entry.minimumWaitSeconds]),[['alice-b',1,0]],'a fulfilled duplicate cannot shift later queue positions');
+ sql.prepare('DELETE FROM show_manual_plays').run();
  sql.prepare('UPDATE listener_requests SET played_at=? WHERE song_id=?').run(now,b.id);assert.deepEqual((await read()).entries.map(entry=>entry.id),['alice-a']);
  sql.prepare("UPDATE show_state SET show_id='next-show' WHERE id='current'").run();assert.deepEqual(await read(),{entries:[]},'old-show requests disappear');
  as('alice');assert.equal((await manage.GET()).status,403);as(null);assert.equal((await manage.GET()).status,403);

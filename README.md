@@ -25,6 +25,15 @@ Create your website once, on one computer. After that, open it in your browser o
 - Listener requests without an account; optional listener profiles, stickers and music-note rewards **off by default**.
 - Each website has its own empty catalog, D1 database, pairing key and owner sign-in.
 
+### Show controls update · December 2026
+
+- **1 Hour** counts music already played in this show plus the queue, even when switched on late. The default five minutes for bows and cheers leaves 55 minutes for music. Change the reserve from 0 to 10 minutes in **Show controls**.
+- **Add /tell** lets the owner enter an in-game request and an optional name. It uses the regular queue, time checks and announcement settings. The website does not read private chat.
+- **Normal music** remembers the selected genres. When it is off, select one genre to show just that genre alongside any enabled holiday sections. The preview shows how many songs listeners can see.
+- Improved recovery after a dropped connection, stalled playback clock or interrupted save. See [the release notes](docs/SHOW-CONTROLS-UPDATE.md) for details.
+
+The [installer checksum](downloads/Songbook-Website-Setup.sha256) covers the website ZIP. Existing independent sites keep their own deployments. This update does not require a new companion.
+
 ### Dalamud repository URL
 
 Add this repository to Dalamud:

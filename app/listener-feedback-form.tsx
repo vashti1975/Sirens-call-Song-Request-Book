@@ -1,18 +1,20 @@
 "use client";
+import {fetchWithTimeout} from "../lib/adaptive-poll";
 import { useRef,useState } from "react";
 export default function ListenerFeedbackForm({embedded=false}:{embedded?:boolean}) {
  const [name,setName]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[sent,setSent]=useState(false);
- const requestId=useRef("");
+ const attempt=useRef<{key:string;id:string}|null>(null);
  async function submit(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();if(busy||!message.trim())return;
   setBusy(true);setError("");setSent(false);
-  if(!requestId.current)requestId.current=crypto.randomUUID();
+  const key=JSON.stringify([name.trim(),message.trim()]);
+  if(attempt.current?.key!==key)attempt.current={key,id:crypto.randomUUID()};
   try{
-   const response=await fetch("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:requestId.current,name:name.trim(),message:message.trim(),embedded})});
-   const data=await response.json() as {error?:string};
-   if(!response.ok)throw new Error(data.error||"Couldn’t send your feedback. Please try again.");
-   setMessage("");setName("");requestId.current="";setSent(true);
-  }catch(e){setError(e instanceof Error?e.message:"Unable to send feedback.");}finally{setBusy(false);}
+   const response=await fetchWithTimeout("/api/feedback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:attempt.current.id,name:name.trim(),message:message.trim(),embedded})});
+   const data=await response.json() as {ok?:boolean;error?:string};
+   if(!response.ok||data?.ok!==true)throw new Error(data?.error||"Feedback not confirmed. Retry here to keep the same comment.");
+   setMessage("");setName("");attempt.current=null;setSent(true);
+  }catch(e){setError(e instanceof Error&&e.name==="Error"?e.message:"Feedback not confirmed. Retry here to keep the same comment.");}finally{setBusy(false);}
  }
  return <section className="listener-feedback" aria-labelledby="feedback-title">
   <h2 id="feedback-title">Feedback & ideas</h2>

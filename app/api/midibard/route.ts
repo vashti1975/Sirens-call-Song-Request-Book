@@ -11,6 +11,8 @@ const headers={'Cache-Control':'no-store'};
 export const dynamic='force-dynamic';
 export async function GET(request:Request){
  if(!await authorized(request))return Response.json({error:'Invalid connection key'},{status:401,headers});
+ // The companion can reclaim an expired API connection between songs.
+ await releaseStalledApiConnection();
  await env.DB!.prepare("UPDATE midibard_connection SET last_seen=? WHERE id='owner'").bind(Date.now()).run();
  await touchCompanionConnection();
  return Response.json({showId:await currentShow(),...(await shareCompanionLocation()?{shareLocation:true}:{})},{headers});

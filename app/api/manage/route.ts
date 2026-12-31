@@ -5,12 +5,13 @@ import { catalog } from "../../../lib/catalog";
 import { isOwner, sameOrigin, privateHeaders } from "../../../lib/owner";
 import { normalize, setNames } from "../../../lib/songs";
 import { currentShow, showStatuses, songKey } from "../../../lib/show";
-import {showBudget,setHourLimit} from "../../../lib/show-budget";
+import {showBudget,setHourLimit,setShowBuffer,maxBufferMinutes} from "../../../lib/show-budget";
 import { requestHistoryStart, requestTotalsCondition, resetRequestTotals } from "../../../lib/request-history";
 import { playStatements } from "../../../lib/midibard";
-import { areRequestsOpen, setRequestsOpen, includeRequesterNamesInSay, setRequesterNamesInSay } from "../../../lib/request-settings";
+import { tellVisitor, pendingRequestsCondition, areRequestsOpen, setRequestsOpen, includeRequesterNamesInSay, setRequesterNamesInSay } from "../../../lib/request-settings";
 import { noteAwardStatement } from "../../../lib/listener";
-import { musicSections, holidaySettings, setHolidayEnabled } from "../../../lib/holidays";
+import { musicSections, regularSections, holidaySettings, setHolidayEnabled, disabledSongs, setSongEnabled } from "../../../lib/holidays";
+import {optionalRead} from "../../../lib/optional-read";
 import {readConnectionState} from '../../../lib/connection-state';
 export const dynamic = "force-dynamic";
 export async function GET(request?:Request) {
@@ -21,10 +22,10 @@ export async function GET(request?:Request) {
  const grouped=new Map<string,number>();let totalRequests=0;
  for(const row of results as {songId:string;total:number}[]) {const song=historySongs.find(s=>s.id===row.songId);totalRequests+=row.total;if(song)grouped.set(key(song),(grouped.get(key(song))||0)+row.total);}
  const counts=songs.map(s=>({songId:s.id,total:grouped.get(key(s))||0}));
- const {results:pending} = await env.DB!.prepare("SELECT id, song_id AS songId, created_at AS createdAt, requester_name AS requesterName FROM listener_requests WHERE played_at IS NULL AND show_id=? ORDER BY created_at ASC, id ASC").bind(await currentShow()).all<{id:string;songId:string;createdAt:number;requesterName:string|null}>();
+ const {results:pending} = await env.DB!.prepare("SELECT id, song_id AS songId, created_at AS createdAt, requester_name AS requesterName, CASE WHEN visitor=? THEN 'tell' ELSE 'listener' END AS source FROM listener_requests WHERE "+pendingRequestsCondition+" ORDER BY created_at ASC, id ASC").bind(tellVisitor,await currentShow()).all<{id:string;songId:string;createdAt:number;requesterName:string|null;source:"listener"|"tell"}>();
  const queue=pending.filter(r=>songs.some(s=>s.id===r.songId)).map(r=>({...r,song:songs.find(s=>s.id===r.songId)}));
  const revision=await catalogRevision(songs),unchanged=request&&new URL(request.url).searchParams.get('mode')==='live'&&new URL(request.url).searchParams.get('revision')===revision;
- return Response.json({catalogRevision:revision,connectionStatus:await readConnectionState(),holidays:await holidaySettings(),...(!unchanged?{songs}:{}),counts,totalRequests,queue,statuses:await showStatuses(songs),requestsOpen:await areRequestsOpen(),includeRequesterNames:await includeRequesterNamesInSay(),showBudget:await showBudget(songs,undefined,historySongs)},{headers:privateHeaders});
+ return Response.json({catalogRevision:revision,connectionStatus:await optionalRead(readConnectionState(),null),holidays:await holidaySettings(),disabledSongs:await disabledSongs(),...(!unchanged?{songs}:{}),counts,totalRequests,queue,statuses:await showStatuses(songs),requestsOpen:await areRequestsOpen(),includeRequesterNames:await includeRequesterNamesInSay(),showBudget:await showBudget(songs,undefined,historySongs)},{headers:privateHeaders});
 }
 
 export async function DELETE(request: Request) {
@@ -44,16 +45,32 @@ export async function POST(request: Request) {
  if (!await isOwner()) return Response.json({error:"Owner access required"},{status:403,headers:privateHeaders});
  if (!sameOrigin(request)) return Response.json({error:"Invalid origin"},{status:403});
  let raw; try {raw=await request.json();} catch {return Response.json({error:"Invalid song"},{status:400});}
- const parsed=z.object({id:z.string().optional(),title:z.string().trim().min(1).max(200),artist:z.string().trim().min(1).max(200),set:z.enum(setNames),note:z.string().max(500).default(""),durationSeconds:z.number().int().min(1).max(86400).nullable().optional()}).safeParse(raw);
+ const parsed=z.object({id:z.string().optional(),creationId:z.string().uuid().optional(),title:z.string().trim().min(1).max(200),artist:z.string().trim().min(1).max(200),set:z.enum(setNames),note:z.string().max(500).default(""),durationSeconds:z.number().int().min(1).max(86400).nullable().optional()}).safeParse(raw);
  if(!parsed.success) return Response.json({error:"Enter a title, artist/source, valid set and notes under 500 characters."},{status:400});
- const {id,title,artist,set,note}=parsed.data;
+ const {id,creationId,title,artist,set,note,durationSeconds}=parsed.data;
  const all=await catalog();
- if (id && (typeof id!=="string" || !all.some(s=>s.id===id))) return Response.json({error:"Song not found"},{status:404});
- const songId=id || crypto.randomUUID();
- await env.DB!.prepare('INSERT INTO song_edits (id,title,artist,song_set,note,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,artist=excluded.artist,song_set=excluded.song_set,note=excluded.note,updated_at=excluded.updated_at').bind(songId,title.trim(),artist.trim(),set,note.trim(),Date.now()).run();
- if(parsed.data.durationSeconds!==undefined){
+ if(id&&!all.some(s=>s.id===id))return Response.json({error:"Song not found"},{status:404,headers:privateHeaders});
+ const songId=id||creationId||crypto.randomUUID(),now=Date.now(),db=env.DB!;
+ // A retry after an interrupted response must not create another copy or
+ // overwrite a later edit. A removed song stays removed.
+ const write=db.prepare('INSERT INTO song_edits (id,title,artist,song_set,note,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) '+
+   (id?'DO UPDATE SET title=excluded.title,artist=excluded.artist,song_set=excluded.song_set,note=excluded.note,updated_at=excluded.updated_at WHERE song_edits.removed_at IS NULL':'DO NOTHING')
+ ).bind(songId,title,artist,set,note.trim(),now);
+ const writes=[write];
+ // changes() tests the immediately preceding listing write in this transaction.
+ // An untimed listing must not clear known lengths of other copies.
+ if(durationSeconds===null){
+  writes.push(db.prepare('DELETE FROM song_durations WHERE song_id=? AND changes()=1').bind(songId));
+ }else if(durationSeconds!==undefined){
   const ids=[songId,...all.filter(s=>s.id!==songId&&songKey(s)===songKey({id:songId,title,artist,set})).map(s=>s.id)];
-  await env.DB!.batch(ids.map(id=>parsed.data.durationSeconds===null?env.DB!.prepare('DELETE FROM song_durations WHERE song_id=?').bind(id):env.DB!.prepare('INSERT INTO song_durations(song_id,seconds,updated_at) VALUES(?,?,?) ON CONFLICT(song_id) DO UPDATE SET seconds=excluded.seconds,updated_at=excluded.updated_at').bind(id,parsed.data.durationSeconds!,Date.now())));
+  writes.push(db.prepare('INSERT INTO song_durations(song_id,seconds,updated_at) SELECT value,?,? FROM json_each(?) WHERE changes()=1 ON CONFLICT(song_id) DO UPDATE SET seconds=excluded.seconds,updated_at=excluded.updated_at').bind(durationSeconds,now,JSON.stringify(ids)));
+ }
+ const [result]=await db.batch(writes);
+ if(!result.meta.changes){
+  const existing=(await catalog()).find(s=>s.id===songId);
+  if(id||!existing||existing.title!==title||existing.artist!==artist||existing.set!==set||existing.note!==note.trim()||
+     (durationSeconds!==undefined&&existing.durationSeconds!==durationSeconds))
+   return Response.json({error:'The saved song changed or was removed. Reload your library before editing it again.'},{status:409,headers:privateHeaders});
  }
  return Response.json({ok:true,id:songId},{headers:privateHeaders});
 }
@@ -62,10 +79,22 @@ export async function PATCH(request: Request) {
  if (!await isOwner()) return Response.json({error:"Owner access required"},{status:403,headers:privateHeaders});
  if (!sameOrigin(request)) return Response.json({error:"Invalid origin"},{status:403,headers:privateHeaders});
  let raw;try {raw=await request.json();}catch{return Response.json({error:"Invalid request"},{status:400,headers:privateHeaders});}
- const holiday=z.object({action:z.literal("set-holiday"),holiday:z.enum(musicSections),enabled:z.boolean()}).safeParse(raw);
- if(holiday.success){await setHolidayEnabled(holiday.data.holiday,holiday.data.enabled);return Response.json({ok:true,holidays:await holidaySettings()},{headers:privateHeaders});}
+ const holiday=z.object({action:z.literal("set-holiday"),holiday:z.enum(musicSections),enabled:z.boolean(),onlyRegular:z.boolean().optional()}).safeParse(raw)
+ if(holiday.success){
+  const {holiday:section,enabled,onlyRegular}=holiday.data
+  if(onlyRegular&&(!enabled||!regularSections.includes(section)))return Response.json({error:"Choose a regular genre."},{status:400,headers:privateHeaders})
+  const holidays=await setHolidayEnabled(section,enabled,onlyRegular)
+  return Response.json({ok:true,holidays},{headers:privateHeaders})
+ }
+ const availability=z.object({action:z.literal("set-song-availability"),songId:z.string().min(1).max(100),enabled:z.boolean()}).safeParse(raw);
+ if(availability.success){const {songId,enabled}=availability.data;if(!(await catalog()).some(s=>s.id===songId))return Response.json({error:"Song not found"},{status:404,headers:privateHeaders});await setSongEnabled(songId,enabled);return Response.json({ok:true,disabledSongs:await disabledSongs()},{headers:privateHeaders});}
  const totals=z.object({action:z.literal("reset-request-totals"),confirmed:z.literal(true),operationId:z.string().uuid()}).safeParse(raw);
  if(totals.success){await resetRequestTotals(totals.data.operationId);return Response.json({ok:true},{headers:privateHeaders});}
+ const buffer=z.object({action:z.literal("set-show-buffer"),minutes:z.number().int().min(0).max(maxBufferMinutes)}).safeParse(raw);
+ if(buffer.success){
+   await setShowBuffer(buffer.data.minutes);
+   return Response.json({ok:true,showBudget:await showBudget(await catalog())},{headers:privateHeaders});
+ }
  const hour=z.object({action:z.literal("set-hour-limit"),enabled:z.boolean()}).safeParse(raw);
  if(hour.success){await setHourLimit(hour.data.enabled);return Response.json({ok:true,enabled:hour.data.enabled},{headers:privateHeaders});}
  const gate=z.object({action:z.literal("set-requests-open"),open:z.boolean()}).safeParse(raw);
@@ -82,8 +111,8 @@ export async function PATCH(request: Request) {
  if(mark.success){
    const song=(await catalog()).find(s=>s.id===mark.data.songId);
    if(!song)return Response.json({error:"Song not found"},{status:404,headers:privateHeaders});
-   const showId=await currentShow();
-   await env.DB!.batch([...await playStatements(song,showId),env.DB!.prepare('INSERT INTO show_manual_plays(id,show_id,song_id,created_at) VALUES(?,?,?,?)').bind(crypto.randomUUID(),showId,song.id,Date.now())]);
+   const showId=await currentShow(),completedAt=Date.now();
+   await env.DB!.batch([...await playStatements(song,showId,completedAt),env.DB!.prepare('INSERT INTO show_manual_plays(id,show_id,song_id,created_at) VALUES(?,?,?,?)').bind(crypto.randomUUID(),showId,song.id,completedAt)]);
    return Response.json({ok:true},{headers:privateHeaders});
  }
  if(z.object({action:z.literal("reset-show")}).safeParse(raw).success) {
@@ -97,6 +126,8 @@ export async function PATCH(request: Request) {
  const found=await env.DB!.prepare("SELECT id,song_id AS songId,created_at AS createdAt,played_at AS playedAt FROM listener_requests WHERE id=? AND show_id=?").bind(parsed.data.id,showId).first<{id:string;songId:string;createdAt:number;playedAt:number|null}>();
  if(!found)return Response.json({error:"Request not found"},{status:404,headers:privateHeaders});
  if(!(await catalog()).some(s=>s.id===found.songId))return Response.json({error:"This song has been removed."},{status:404,headers:privateHeaders});
+ // Retrying an earlier completion must not cover a later request for a replay.
+ if(!parsed.data.undo && found.playedAt!==null)return Response.json({ok:true},{headers:privateHeaders});
  const completedAt=Date.now();
  const extra=[];
  if(parsed.data.undo)extra.push(env.DB!.prepare('DELETE FROM show_manual_plays WHERE id=?').bind('request:'+parsed.data.id));
@@ -108,7 +139,10 @@ export async function PATCH(request: Request) {
  }
  await env.DB!.batch([
   ...(!parsed.data.undo?[noteAwardStatement("id=? AND show_id=?",[parsed.data.id,showId],completedAt)]:[]),
-  env.DB!.prepare("UPDATE listener_requests SET played_at=? WHERE id=?").bind(parsed.data.undo?null:completedAt,parsed.data.id),...extra
+  parsed.data.undo
+    ? env.DB!.prepare("UPDATE listener_requests SET played_at=NULL WHERE id=? AND show_id=?").bind(found.id,showId)
+    : env.DB!.prepare("UPDATE listener_requests SET played_at=? WHERE id=? AND show_id=? AND played_at IS NULL").bind(completedAt,found.id,showId),
+  ...extra
  ]);
  return Response.json({ok:true},{headers:privateHeaders});
 }
