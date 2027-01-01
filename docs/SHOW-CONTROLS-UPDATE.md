@@ -7,6 +7,10 @@ January 1, 2027 · Website update
 - **Normal music** switches off with the last regular genre. If you open an older empty selection, it stays hidden until you turn it on. Turning it on restores the saved genres or enables every regular genre if none were selected. Use **All regular music** to reset a partial selection. Your holiday switches, individually hidden songs and existing requests stay as you set them.
 - When MidiBard’s API keeps reporting idle during a song, the paired companion can take over after 30 seconds of continuous playback reports for that song. Pausing, switching songs or reconnecting the API restarts the check. The handoff counts the performance once and keeps the original requester credit. No new companion version is needed.
 
+## MidiBard playback tracking
+
+Connecting during a song leaves that song alone. Songbook now counts the next track even when MidiBard reuses a player ID, you reconnect while idle, or the next player loads paused. That request leaves the queue when playback starts. Resuming the same performance keeps its original play count. The paired companion and the request limit continue to work independently of API mode.
+
 ## Using the changes
 
 Open the owner page and expand **Show controls**. Check the count beside **Preview** and open the listener view to confirm your selections. Halloween and Christmas stay independent of the main genre switch. A saved listener filter clears if its genre disappears. An intentional search stays in place until the listener clears it.

@@ -17,11 +17,30 @@ const schema=z.object({
  action:z.enum(['connect','status','playlists','playlist','import-lengths','load-song','play','pause','stop','previous','next','ready-check','location']),
  playlistId:z.number().int().positive().optional(),songId:z.number().int().positive().optional(),playbackId:z.string().uuid().optional(),
 });
-async function memory(){return env.DB!.prepare("SELECT p.source,p.remote_id AS remoteId,p.event_id AS eventId,p.state,p.position_ms AS positionMs,p.show_id AS showId,p.active,b.file_name AS fileName FROM midibard_api_playback p LEFT JOIN midibard_playback b ON b.id=p.id AND b.event_id=p.event_id AND b.show_id=p.show_id WHERE p.id='owner'").first<ApiPlaybackMemory>();}
-async function saveMemory(value:ApiPlaybackMemory,activate=false){
+// A connection can begin during a song, before any performance belongs to
+// this session. Keep its normalized track key separate from recorded plays.
+type Memory=ApiPlaybackMemory & {connectionId:string|null;baselineFile:string|null};
+const baselineKey='midibard-api-baseline';
+async function memory(){
+ return env.DB!.prepare(`SELECT p.source,p.remote_id AS remoteId,p.event_id AS eventId,p.state,
+  p.position_ms AS positionMs,p.show_id AS showId,p.active,b.file_name AS fileName,
+  json_extract(s.show_id,'$.id') AS connectionId,
+  CASE WHEN p.event_id IS NULL THEN json_extract(s.show_id,'$.file') END AS baselineFile
+  FROM midibard_api_playback p LEFT JOIN midibard_playback b
+   ON b.id=p.id AND b.event_id=p.event_id AND b.show_id=p.show_id
+  LEFT JOIN show_state s ON s.id=? WHERE p.id='owner'`).bind(baselineKey).first<Memory>();
+}
+async function saveMemory(value:ApiPlaybackMemory,baseline?:{activate:boolean;file:string|null}){
  // Only an explicit Connect can select API mode. An in-flight status poll
  // must not undo a companion refresh or a handoff that just happened.
- await env.DB!.prepare("INSERT INTO midibard_api_playback (id,source,remote_id,event_id,state,position_ms,show_id,active) VALUES ('owner',?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source,remote_id=excluded.remote_id,event_id=excluded.event_id,state=excluded.state,position_ms=excluded.position_ms,show_id=excluded.show_id,active=CASE WHEN ?=1 THEN excluded.active ELSE midibard_api_playback.active END").bind(value.source,value.remoteId,value.eventId,value.state,value.positionMs,value.showId,value.active,activate?1:0).run();
+ const db=env.DB!;
+ const write=db.prepare("INSERT INTO midibard_api_playback (id,source,remote_id,event_id,state,position_ms,show_id,active) VALUES ('owner',?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source,remote_id=excluded.remote_id,event_id=excluded.event_id,state=excluded.state,position_ms=excluded.position_ms,show_id=excluded.show_id,active=CASE WHEN ?=1 THEN excluded.active ELSE midibard_api_playback.active END").bind(value.source,value.remoteId,value.eventId,value.state,value.positionMs,value.showId,value.active,baseline?.activate?1:0);
+ if(!baseline){await write.run();return;}
+ // Publish a new connection ID atomically with its baseline. Parallel polls
+ // see the same ID, whereas a reconnect never reuses the first start key.
+ await db.batch([write,db.prepare(`INSERT INTO show_state(id,show_id) VALUES(?,?)
+  ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id`).bind(
+   baselineKey,JSON.stringify({id:crypto.randomUUID(),file:baseline.file}))]);
 }
 function requireApiConnection(value:ApiPlaybackMemory|null,source:string){
  if(!value?.active||value.source!==source)throw new MidiBardApiError('API updates have returned to your paired companion. Your saved API details are kept; use Connect API if you want to switch back.',409,'API_INACTIVE');
@@ -31,11 +50,12 @@ export async function GET(){
  await syncTables();
  return Response.json({active:!!(await memory())?.active},{headers});
 }
-async function synchronize(status:ApiStatus,source:string,previous:ApiPlaybackMemory|null,baseline=false){
+async function synchronize(status:ApiStatus,source:string,previous:Memory|null,baseline=false){
  const showId=await currentShow(),current=status.playback.nowPlaying;
  // An already loaded player can retain its ID while advancing to a new
  // file. A five-second poll can easily miss the first three seconds.
- const fileChanged=!!(current&&previous?.fileName&&fileKey(previous.fileName)!==fileKey(current.fileName));
+ const previousFile=previous?.fileName?fileKey(previous.fileName):previous?.baselineFile;
+ const fileChanged=!!(current&&previousFile&&previousFile!==fileKey(current.fileName));
  const transition=previous?apiPlaybackTransition(previous,status,fileChanged):null;
  // An incomplete snapshot supplies no evidence of either a stop or progress.
  // Keep the previous identity but let the paired companion take over on timeout.
@@ -65,7 +85,8 @@ async function synchronize(status:ApiStatus,source:string,previous:ApiPlaybackMe
     }
    }
   }
-  await saveMemory({source,remoteId:current?.playbackId||null,eventId,state:status.playback.state,positionMs:current?.positionMs||0,showId,active:1},baseline);
+  await saveMemory({source,remoteId:current?.playbackId||null,eventId,state:status.playback.state,positionMs:current?.positionMs||0,showId,active:1},
+   {activate:baseline,file:current&&!eventId?fileKey(current.fileName):null});
   if(eventId){
    await env.DB!.prepare("UPDATE midibard_playback SET playing=?,updated_at=? WHERE id='owner' AND event_id=? AND show_id=?").bind(status.playback.state==='playing'?1:0,Date.now(),eventId,showId).run();
   }else await env.DB!.prepare("UPDATE midibard_playback SET playing=0 WHERE id='owner'").run();
@@ -80,7 +101,7 @@ async function synchronize(status:ApiStatus,source:string,previous:ApiPlaybackMe
   // Anchor each start to its predecessor. Reusing an earlier player's ID
   // after a different song is a replay, while retries and parallel tabs
   // observing the same transition still derive exactly one event.
-  const start=previous.eventId||'first';
+  const start=previous.eventId||previous.connectionId||'first';
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode([source,showId,current!.playbackId,start].join('|'))));
   hash[6]=(hash[6]&15)|64;hash[8]=(hash[8]&63)|128;
   const hex=Array.from(hash.slice(0,16),x=>x.toString(16).padStart(2,'0')).join('');
@@ -94,7 +115,10 @@ async function synchronize(status:ApiStatus,source:string,previous:ApiPlaybackMe
  }
  // Empty pauses and preloading the next song do not start it. Keep the
  // preceding performance ID until a real new start or a fresh connection.
- const retain=!current||['idle','completed','ready'].includes(status.playback.state);
+ // A different player can already be loaded in the paused state. Saving
+ // its ID now would hide the first playing snapshot and leave it queued.
+ const retain=!current||['idle','completed','ready'].includes(status.playback.state)||
+  (status.playback.state==='paused'&&current.playbackId!==previous.remoteId);
  const remoteId=retain?previous.remoteId:current.playbackId;
  const positionMs=retain?previous.positionMs:current.positionMs;
  await saveMemory({source,remoteId,eventId:change.newStart||previous.remoteId===remoteId?eventId:null,state:status.playback.state,positionMs,showId,active:1});
@@ -131,7 +155,7 @@ export async function POST(request:Request){
     requireApiConnection(previous,source);
     // Another owner tab can finish its poll first. Never apply a delayed
     // snapshot over the performance that advanced while this read was away.
-    if(before?.eventId!==previous?.eventId||before?.remoteId!==previous?.remoteId||before?.showId!==previous?.showId||before?.state!==previous?.state||before?.positionMs!==previous?.positionMs)return Response.json(status,{headers});
+    if(before?.connectionId!==previous?.connectionId||before?.eventId!==previous?.eventId||before?.remoteId!==previous?.remoteId||before?.showId!==previous?.showId||before?.state!==previous?.state||before?.positionMs!==previous?.positionMs)return Response.json(status,{headers});
    }
    const advanced=await synchronize(status,source,previous,action==='connect');
    if(action==='status'&&advanced)await renewApiConnection(previous?.state==='idle'&&status.playback.state!=='idle');

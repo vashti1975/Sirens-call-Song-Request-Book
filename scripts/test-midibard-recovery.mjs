@@ -367,3 +367,109 @@ test('an explicit reconnect restarts the idle check and genuine API playback ret
  assert.equal((await manage()).connectionStatus.source,'api')
  assert.deepEqual((await records()).map(r=>r.song_id),[a.id])
 })
+
+test('connecting mid-song stays silent but a new file on the same player counts once across simultaneous polls',async t=>{
+ const {a,b,api,play,remote,manage,records,tick,tell}=await fixture(t)
+ play(a,{positionMs:65000})
+ const playbackId=remote.nowPlaying.playbackId
+ await api('connect')
+ tick(5000)
+ // A path, case or extension change alone is still the same song.
+ play(a,{playbackId,fileName:'folder/AUDIT ONE - Fixture.midi',positionMs:70000})
+ await api()
+ assert.equal((await records()).length,0)
+ await tell(b)
+ tick(5000)
+ play(b,{playbackId,positionMs:4100})
+ await Promise.all([api(),api()])
+ const state=await manage()
+ assert.equal(state.statuses[b.id].playing,true)
+ assert.equal(state.queue.length,0)
+ assert.equal(state.showBudget.playedSeconds,232)
+ tick(1000)
+ await tell(b)
+ remote.nowPlaying.positionMs=5100
+ await api()
+ assert.equal((await manage()).queue.length,1)
+ assert.deepEqual((await records()).map(row=>row.song_id),[b.id])
+})
+
+test('an idle reconnect can reuse a playback ID for another track or a genuine replay',async t=>{
+ const {a,b,api,play,remote,records,manage,tick,tell}=await fixture(t)
+ const playbackId=randomUUID()
+ for(const song of [a,b,b]){
+  await api('connect')
+  await tell(song)
+  tick(5000)
+  play(song,{playbackId,positionMs:4100})
+  await api()
+  assert.equal((await manage()).queue.length,0)
+  tick(150000)
+  remote.state='idle'
+  remote.nowPlaying=null
+  await api()
+  await api('disconnect')
+ }
+ assert.deepEqual((await records()).map(row=>row.song_id),[a.id,b.id,b.id])
+})
+
+test('a late response from a previous connection cannot start a song after an identical idle reconnect',async t=>{
+ const {a,b,api,play,remote,delayed,records,tell,manage}=await fixture(t)
+ await api('connect')
+ await tell(a)
+ play(a)
+ const gate=delayed(),old=api()
+ await gate.seen.promise
+ remote.state='idle'
+ remote.nowPlaying=null
+ await api('disconnect')
+ await api('connect')
+ gate.resume.resolve()
+ await old
+ assert.equal((await records()).length,0)
+ assert.equal((await manage()).queue.length,1)
+ play(b)
+ await api()
+ assert.deepEqual((await records()).map(row=>row.song_id),[b.id])
+})
+
+test('a new track first seen paused waits for playback while resuming an existing one never adds a play',async t=>{
+ const {a,b,api,play,remote,records,manage,tick,tell}=await fixture(t)
+ await api('connect')
+ play(a,{positionMs:18000})
+ await api()
+ remote.state='paused'
+ await api()
+ tick(6000)
+ remote.state='playing'
+ remote.nowPlaying.positionMs=21000
+ await api()
+ assert.deepEqual((await records()).map(r=>r.song_id),[a.id])
+ await tell(b)
+ play(b,{positionMs:500})
+ remote.state='paused'
+ for(let n=0;n<2;n++){tick(5000);await api()}
+ assert.deepEqual((await records()).map(r=>r.song_id),[a.id])
+ assert.equal((await manage()).queue.length,1)
+ tick(5000)
+ remote.state='playing'
+ remote.nowPlaying.positionMs=5300
+ await api()
+ assert.deepEqual((await records()).map(r=>r.song_id),[a.id,b.id])
+ assert.equal((await manage()).queue.length,0)
+})
+
+test('a silent connection to an already paused track stays silent on resume',async t=>{
+ const {a,api,play,remote,records,manage,tick,tell}=await fixture(t)
+ await tell(a)
+ play(a,{positionMs:5000})
+ remote.state='paused'
+ await api('connect')
+ await api()
+ tick(5000)
+ remote.state='playing'
+ remote.nowPlaying.positionMs=9000
+ await api()
+ assert.equal((await records()).length,0)
+ assert.equal((await manage()).queue.length,1)
+})
