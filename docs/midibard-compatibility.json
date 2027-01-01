@@ -17,15 +17,15 @@
     "Midibard/RemoteControl/RemoteControlService.cs": "422d19d8c620d653fa1681083c0b8dfcf0980e3e"
   },
   "last_review": {
-    "checked_on": "2026-12-31",
-    "upstream_commit": "386779a22c976a4a10391dc470674e89635de4ec",
+    "checked_on": "2027-01-01",
+    "upstream_commit": "638c7dc7c9691ae6c47eac95541e59bffdbbcbdd",
     "tags": [
-      "v1.15.0.209",
-      "v1.15.0.208-alpha"
+      "v1.15.0.210",
+      "v1.15.0.210-alpha"
     ],
-    "commits_since_recorded_baseline": 129,
+    "commits_since_recorded_baseline": 134,
     "changed_files": 300,
-    "findings": "Release API including prereleases and tag refs verified: Beta 1.15.0.209 published 2026-12-31 00:31 UTC; Alpha remains 1.15.0.208 at current default branch. Compared exact commits. RemoteControl contracts, endpoint, service, active command manager and PlaybackCommands blobs unchanged. Server retains authenticated /api/v1/ routing; adds separate Solo Sync WebSocket key/route. PlaybackSession.Current, BardPlayback FilePath/FileName, IsLoaded/IsRunning and timing methods retained; additions concern solo instrument selection. Build version now derives from tag; .NET 10, Dalamud SDK 15 and assembly identities unchanged. Existing companions retain regular playback compatibility by source review; no new binary justified. Experimental Solo Sync uses separate SoloSession/SoloPartPlayer and blocks ordinary solo playback while active; telemetry for that mode is not verified and not advertised as supported. No fresh regression execution or live FFXIV validation in this review.",
+    "findings": "Release API (including prereleases) and exact git tag refs verified: Beta 1.15.0.210 published 2026-12-31 15:56:06 UTC and Alpha 1.15.0.210 published 15:59:10 UTC, both resolving to 638c7dc7c9691ae6c47eac95541e59bffdbbcbdd. Default branch API reports 717e770c93fb8b98e6711059b61c45942f8827b1, identical to the previously reviewed default branch; reviewed the newer tagged commit independently. Compared 5 commits / 85 changed files against the prior reviewed release, 34 / 149 against the default branch, and 134 / 300 returned files against the original baseline (API cap). Read the exact consumed contract, endpoint, service, command registry, PlaybackCommands, PlaybackSession, BardPlayback, host, server and project files at both release commits. Core contract, endpoint, service, playback and build blobs are identical. Host/server rename the separate Solo Sync WebSocket to Bard Sync with its own authorizer; bearer-protected /api/v1/ routing remains intact. Released reader recognizes ZuneBardAlpha and PlaybackSession.Current, and filename fallback handles online library songs. No regular-playback incompatibility identified; retain all binaries. Bard Sync telemetry remains unverified. No new compatibility test run or binary build was initiated.",
     "files": {
       "Midibard/Commands/PluginCommandManager.cs": "a3d3184caa0a6a5b5480549a8a419d82528822f0",
       "Midibard/Commands/Subcommands/PlaybackCommands.cs": "1e7ae1b1eba718524850b365422bc144cb59750d",
@@ -33,9 +33,10 @@
       "Midibard/Control/MidiControl/PlaybackSession.cs": "a5caef1059128ad44491a6b3243e6065b9e7a217",
       "Midibard/RemoteControl/RemoteControlContracts.cs": "8279095084cd11b2ce6f8d35cd4c4c09ad615298",
       "Midibard/RemoteControl/RemoteControlEndpoint.cs": "f58511642fb9f2d04074d534ad2aa880541acfb2",
-      "Midibard/RemoteControl/RemoteControlServer.cs": "cbe3bb52743b6831dfbc82a16d1a197ba36990",
+      "Midibard/RemoteControl/RemoteControlServer.cs": "cd632069c47304c6e0ac3e1f4724aafe22480248",
       "Midibard/RemoteControl/RemoteControlService.cs": "2cb0d53b05175621109d8e5ecacb9ee02b39107c",
-      "Midibard/MidiBard2.csproj": "89eb00dab57acf048685d8f9fadfbe28cffcc41c"
+      "Midibard/MidiBard2.csproj": "89eb00dab57acf048685d8f9fadfbe28cffcc41c",
+      "Midibard/RemoteControl/RemoteControlHost.cs": "785275fd48b1d4b1f82d554884fb9b2a6b94a74b"
     },
     "legacy": {
       "version": "1.3.10",
@@ -43,30 +44,30 @@
       "release_commit": "b8f4ccf4a6aff50998e721bb1f03e6ab263d54e9",
       "windows_run": 52782758458,
       "web_database_run": 52782758416,
-      "status": "Published; exact release asset SHA-256 digests matched downloaded validated Windows artifact; legacy feed verified."
+      "status": "Current source feed and release asset metadata verified at 1.3.10; successful Windows run and packaging/publishing steps confirmed. Prior byte verification retained; no new independent package hash."
     },
     "community": {
       "published_version": "1.3.13",
       "release_tag": "v1.3.13-community",
       "release_commit": "318f97ab0f63aac91839676d44777fd944367947",
       "windows_run": 52783517300,
-      "status": "Published separate prerelease from exact prior community release source. Lead identity, playback and packaging checks passed; released asset SHA-256 digests matched downloaded validated Windows artifact; community feed verified, legacy feed unchanged."
+      "status": "Current distinct community source feed and release metadata verified at 1.3.13; successful Windows run including lead identity, playback and packaging steps confirmed. Prior byte verification retained; no new independent package hash."
     },
     "private_vercel": {
       "published_version": "1.3.11",
       "candidate_version": "1.3.11",
       "windows_run": 52780353118,
       "production_commit": "7727ca236669b763f239969e276938c9613e7e28",
-      "status": "Live production pluginmaster.json HTTP 200 verified 1.3.11 for both identities; production Vercel deployment READY. Prior validated candidate CI success confirmed; existing package bytes not independently rehashed in this review."
+      "status": "Current private source feed lists both identities at 1.3.11; successful Windows candidate build steps confirmed. Previous production verification retained as historical evidence only. Fresh production listing returned Vercel 403; direct feed retrieval failed. No deployment, mirror modification or claim of installed PC version."
     },
-    "baseline_status": "Keep original cross-channel baseline and prior release evidence; current incremental source review recorded. Experimental Solo Sync telemetry and live FFXIV validation outstanding.",
+    "baseline_status": "Preserve original cross-channel baseline and release evidence; incremental tagged-source review complete for normal playback, with Bard Sync and live FFXIV validation outstanding.",
     "default_branch_commit": "717e770c93fb8b98e6711059b61c45942f8827b1",
-    "previous_reviewed_release_commit": "717e770c93fb8b98e6711059b61c45942f8827b1",
-    "changed_files_note": "GitHub compare returned 300 files (API cap); incremental comparison from prior reviewed commit returned 144 files across 29 commits.",
+    "previous_reviewed_release_commit": "386779a22c976a4a10391dc470674e89635de4ec",
+    "changed_files_note": "Original baseline compare capped at 300 files; prior reviewed release to new tagged commit returned 85 files across 5 commits.",
     "starter_reconciliation": {
-      "commit": "dc3439015a77828af53c9b4dd7eaf4fc2c8cd1e8",
-      "web_database_run": 52909076058,
-      "status": "Reviewed current private and reusable web changes, maintenance documentation, and selected shared implementations: five-minute reserve, queued replays, owner tell requests, playback recovery, optional connections, sticker save recovery and queue behavior already ported in independent starter. Existing CI TypeScript, web/database and production build successful. Exhaustive parity of all private changes not established; no bulk copy or additional deployment."
+      "commit": "efd289fd6dd0b43da2b4f516a77b180f043194e1",
+      "web_database_run": 53114565758,
+      "status": "January 1 shared genre selection recovery, advancing-companion fallback for persistently idle API, and next-track detection after connect/pause already in reusable starter. Compared selected corresponding source files, retaining runtime imports, independent auth/error behavior and channel names. Current starter web/database, TypeScript and production build CI passed. Installer rebuild and checksum recorded by existing commit; bytes not independently rehashed here. Private announcement, backup and suite changes not copied. Exhaustive parity not established; no additional website edits or deployments."
     }
   }
 }
