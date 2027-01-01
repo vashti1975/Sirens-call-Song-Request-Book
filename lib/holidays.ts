@@ -5,18 +5,28 @@ export { holidays, musicSections, type MusicSection, type HolidaySettings } from
 // Read the switches in the same transaction as an edit so the reply
 // describes the state that actually committed, including a new solo set.
 const settingsQuery=()=>env.DB!.prepare("SELECT id,show_id AS value FROM show_state WHERE id LIKE 'holiday-%'")
+export const regularSections=musicSections.filter(h=>h!=='Normal music'&&!holidays.includes(h as typeof holidays[number]))
+const genres=JSON.stringify(regularSections)
 function fromRows(results:{id:string;value:string}[]):HolidaySettings {
  const rows=new Map(results.map(r=>[r.id,r.value]))
- return Object.fromEntries(musicSections.map(h=>{
+ const settings=Object.fromEntries(musicSections.map(h=>{
   const value=rows.get('holiday-'+h)
   return [h,holidays.includes(h as typeof holidays[number])?value==='on':value!=='off']
  })) as HolidaySettings
+ // An old empty selection stays hidden until the owner chooses to turn it on.
+ if(!regularSections.some(name=>settings[name]))settings['Normal music']=false
+ return settings
 }
 export async function holidaySettings(): Promise<HolidaySettings> {
  return fromRows((await settingsQuery().all<{id:string;value:string}>()).results)
 }
-export const regularSections=musicSections.filter(h=>h!=='Normal music'&&!holidays.includes(h as typeof holidays[number]))
-export async function setHolidayEnabled(holiday:MusicSection,enabled:boolean,onlyRegular=false) {
+// Read the mix inside the same transaction as the toggle. Missing rows are on.
+const emptyMix=`NOT EXISTS (
+ SELECT 1 FROM json_each(?) AS genre
+ LEFT JOIN show_state AS saved ON saved.id='holiday-' || genre.value
+ WHERE COALESCE(saved.show_id,'on')<>'off'
+)`
+export async function setHolidayEnabled(holiday:MusicSection,enabled:boolean,onlyRegular=false,allRegular=false) {
  const put=(name:MusicSection,on:boolean)=>env.DB!.prepare(
   "INSERT INTO show_state(id,show_id) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id"
  ).bind('holiday-'+name,on?'on':'off')
@@ -32,10 +42,25 @@ export async function setHolidayEnabled(holiday:MusicSection,enabled:boolean,onl
     SELECT 1 FROM show_state WHERE id='holiday-Normal music' AND show_id='off'
    ))
    ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id
-  `).bind(JSON.stringify(regularSections),holiday,onlyRegular?1:0))
+  `).bind(genres,holiday,onlyRegular?1:0))
   changes.push(put('Normal music',true))
  }
+ if(enabled&&holiday==='Normal music'){
+  changes.push(env.DB!.prepare(`
+   INSERT INTO show_state(id,show_id)
+   SELECT 'holiday-' || value,'on' FROM json_each(?)
+   WHERE (?=1 OR ${emptyMix})
+   ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id
+  `).bind(genres,allRegular?1:0,genres))
+ }
  changes.push(put(holiday,enabled))
+ if(!enabled&&regularSections.includes(holiday)){
+  changes.push(env.DB!.prepare(`
+   INSERT INTO show_state(id,show_id)
+   SELECT 'holiday-Normal music','off' WHERE ${emptyMix}
+   ON CONFLICT(id) DO UPDATE SET show_id=excluded.show_id
+  `).bind(genres))
+ }
  const results=await env.DB!.batch([...changes,settingsQuery()])
  return fromRows(results[changes.length].results as {id:string;value:string}[])
 }

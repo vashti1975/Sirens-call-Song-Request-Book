@@ -3,7 +3,7 @@ import {authorized} from '../../../lib/midibard';
 import {currentShow} from '../../../lib/show';
 import {playbackEventSchema} from '../../../lib/midibard-event';
 import {apiAnnouncementForCompanion} from '../../../lib/midibard-api-announcements';
-import {releaseStalledApiConnection} from '../../../lib/midibard-api-health';
+import {releaseStalledApiConnection,useApiForPlayback} from '../../../lib/midibard-api-health';
 import {acceptCompanionPlaybackEvent} from '../../../lib/midibard-companion';
 import {touchCompanionConnection} from '../../../lib/connection-state';
 import {recordCompanionTelemetry,shareCompanionLocation} from '../../../lib/companion-telemetry';
@@ -25,8 +25,8 @@ export async function POST(request:Request){
  if(!parsed.success)return Response.json({error:'Invalid event'},{status:400,headers});
  if(Math.abs(Date.now()-parsed.data.startedAt)>60000||parsed.data.showId!==await currentShow())return Response.json({error:'Stale show or event'},{status:409,headers});
  await releaseStalledApiConnection();
- const api=await env.DB!.prepare("SELECT active FROM midibard_api_playback WHERE id='owner'").first<{active:number}>();
- const response=await (api?.active?apiAnnouncementForCompanion(parsed.data):acceptCompanionPlaybackEvent(parsed.data));
+ const useApi=await useApiForPlayback(parsed.data);
+ const response=await (useApi?apiAnnouncementForCompanion(parsed.data):acceptCompanionPlaybackEvent(parsed.data));
  if(response.ok){
   await touchCompanionConnection();
   // Telemetry is optional; do not break a successful announcement.

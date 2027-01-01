@@ -45,7 +45,7 @@ async function synchronize(status:ApiStatus,source:string,previous:ApiPlaybackMe
  if(baseline||!previous||(previous.showId!==showId&&!transition?.newStart)){
   // A companion heartbeat may run while Connect is saving its baseline.
   // Publish the new lease before selecting the API so it cannot look stale.
-  if(baseline)await renewApiConnection();
+  if(baseline)await renewApiConnection(true);
   // A fresh connection to an unknown song is silent. Reconnecting to the
   // same in-progress API performance must retain the original delivery claim
   // and event instead of blanking Now Playing until the next song starts.
@@ -134,7 +134,7 @@ export async function POST(request:Request){
     if(before?.eventId!==previous?.eventId||before?.remoteId!==previous?.remoteId||before?.showId!==previous?.showId||before?.state!==previous?.state||before?.positionMs!==previous?.positionMs)return Response.json(status,{headers});
    }
    const advanced=await synchronize(status,source,previous,action==='connect');
-   if(action==='status'&&advanced)await renewApiConnection();
+   if(action==='status'&&advanced)await renewApiConnection(previous?.state==='idle'&&status.playback.state!=='idle');
    return Response.json(status,{headers});
   }
   if(action==='playlists')return Response.json(apiPlaylistsSchema.parse(await callMidiBard(connection,'/api/v1/playlists')),{headers});

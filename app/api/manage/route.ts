@@ -79,11 +79,12 @@ export async function PATCH(request: Request) {
  if (!await isOwner()) return Response.json({error:"Owner access required"},{status:403,headers:privateHeaders});
  if (!sameOrigin(request)) return Response.json({error:"Invalid origin"},{status:403,headers:privateHeaders});
  let raw;try {raw=await request.json();}catch{return Response.json({error:"Invalid request"},{status:400,headers:privateHeaders});}
- const holiday=z.object({action:z.literal("set-holiday"),holiday:z.enum(musicSections),enabled:z.boolean(),onlyRegular:z.boolean().optional()}).safeParse(raw)
+ const holiday=z.object({action:z.literal("set-holiday"),holiday:z.enum(musicSections),enabled:z.boolean(),onlyRegular:z.boolean().optional(),allRegular:z.boolean().optional()}).safeParse(raw)
  if(holiday.success){
-  const {holiday:section,enabled,onlyRegular}=holiday.data
+  const {holiday:section,enabled,onlyRegular,allRegular}=holiday.data
   if(onlyRegular&&(!enabled||!regularSections.includes(section)))return Response.json({error:"Choose a regular genre."},{status:400,headers:privateHeaders})
-  const holidays=await setHolidayEnabled(section,enabled,onlyRegular)
+  if(allRegular&&(!enabled||section!=='Normal music'||onlyRegular))return Response.json({error:"Enable Normal music to select all regular genres."},{status:400,headers:privateHeaders})
+  const holidays=await setHolidayEnabled(section,enabled,onlyRegular,allRegular)
   return Response.json({ok:true,holidays},{headers:privateHeaders})
  }
  const availability=z.object({action:z.literal("set-song-availability"),songId:z.string().min(1).max(100),enabled:z.boolean()}).safeParse(raw);

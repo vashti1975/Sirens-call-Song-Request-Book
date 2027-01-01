@@ -352,11 +352,15 @@ export default function Home({passportOwnerUrl=null}:{passportOwnerUrl?:string|n
                 return <button type="button" className="edit-button" role="switch" aria-checked={on}
                   disabled={!holidayState} key={name} onClick={()=>music.toggle(name)}>{name}: {holidayState?on?"On":"Off":"…"}</button>;
               })}
+              <button type="button" className="edit-button" disabled={!holidayState||music.allRegularOn}
+                onClick={music.showAllRegular}>All regular music</button>
             </div>
             {holidayState&&<div className="music-preview">
               <span role="status">{music.saving?"Saving…":listenerSongs.length+" of "+songs.length+" songs on listener page"}</span>
               <a href="/requests" target="_blank" rel="noreferrer">Preview ↗</a>
-              {!holidayState["Normal music"]&&<small>Choose a genre to start with just that genre, or turn Normal music back on to restore your mix. Holidays are separate.</small>}
+              {!holidayState["Normal music"]&&<small>{music.hasSavedMix
+                ?"Turn on Normal music to restore your mix."
+                :"No regular genres selected. Turn on Normal music to show all regular genres."} Choose a genre to show just that one. Holidays are separate.</small>}
             </div>}
             {music.error&&<p role="alert">{music.error}</p>}
             {holidayError&&<p role="alert">{holidayError}</p>}

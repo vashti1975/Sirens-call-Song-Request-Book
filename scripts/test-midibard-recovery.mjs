@@ -310,3 +310,60 @@ test('a smaller arrangement does not overwrite the performance catalog with an u
  await companion(a,randomUUID(),{file,durationSeconds:42})
  assert.equal((await manage()).songs.find(s=>s.id===a.id).durationSeconds,null)
 })
+
+test('an idle API still answering polls yields to sustained companion playback exactly once',async t=>{
+ const {a,api,companion,tell,records,manage,tick}=await fixture(t)
+ await tell(a)
+ await api('connect')
+ const id=randomUUID()
+ assert.equal((await companion(a,id)).deliveryOnly,true)
+ for(let i=1;i<=6;i++){
+  tick(5000)
+  await api()
+  const result=await companion(a,id,{action:'state',positionSeconds:1+i*5})
+  if(i<6){
+   assert.equal(result.deliveryOnly,true)
+   assert.equal((await records()).length,0)
+  }else assert.match(result.announcement,/Test Requester/)
+ }
+ tick(5000)
+ // The companion deduplicates chat locally. A lost response is retryable
+ // by the same event without adding another play or request completion.
+ const retry=await companion(a,id,{action:'state',positionSeconds:36})
+ assert.match(retry.announcement,/Test Requester/)
+ const state=await manage()
+ assert.equal(state.statuses[a.id].playing,true)
+ assert.equal(state.queue.length,0)
+ assert.deepEqual((await records()).map(r=>r.song_id),[a.id])
+})
+
+test('frozen, interrupted or unrelated companion reports cannot take over an idle API',async t=>{
+ const {a,api,companion,tick,manage,records}=await fixture(t)
+ await api('connect')
+ const id=randomUUID()
+ await companion(a,id)
+ for(let i=0;i<14;i++){
+  tick(5000)
+  await api()
+  const r=await companion(a,i<10?id:randomUUID(),{action:'state',playing:i!==6,positionSeconds:i<4?1:i*5})
+  assert.equal(r.deliveryOnly,true)
+ }
+ assert.equal((await manage()).connectionStatus.source,'api')
+ assert.equal((await records()).length,0)
+})
+
+test('an explicit reconnect restarts the idle check and genuine API playback retains control',async t=>{
+ const {a,api,companion,tick,manage,records,play}=await fixture(t)
+ await api('connect')
+ const id=randomUUID()
+ await companion(a,id)
+ for(let i=1;i<=8;i++){
+  tick(5000)
+  await api(i===5?'connect':'status')
+  assert.equal((await companion(a,id,{action:'state',positionSeconds:i*5})).deliveryOnly,true)
+ }
+ play(a)
+ await api()
+ assert.equal((await manage()).connectionStatus.source,'api')
+ assert.deepEqual((await records()).map(r=>r.song_id),[a.id])
+})

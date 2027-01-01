@@ -1,6 +1,11 @@
 # Community Edition show controls update
 
-December 2026 · Website release
+January 1, 2027 · Website update
+
+## What changed
+
+- **Normal music** switches off with the last regular genre. If you open an older empty selection, it stays hidden until you turn it on. Turning it on restores the saved genres or enables every regular genre if none were selected. Use **All regular music** to reset a partial selection. Your holiday switches, individually hidden songs and existing requests stay as you set them.
+- When MidiBard’s API keeps reporting idle during a song, the paired companion can take over after 30 seconds of continuous playback reports for that song. Pausing, switching songs or reconnecting the API restarts the check. The handoff counts the performance once and keeps the original requester credit. No new companion version is needed.
 
 ## Using the changes
 
